@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Counter QR Code — {{ store.pharmacy_name }}{% endblock %}
+
+{% block body %}
+<header class="admin-header no-print">
+  <div class="container admin-header-inner">
+    <div>
+      <p class="eyebrow">Admin Area</p>
+      <h1 class="admin-title">Billing Counter QR Code</h1>
+    </div>
+    <div class="admin-header-actions">
+      <a href="/admin" class="btn btn-secondary btn-sm">&larr; Dashboard</a>
+    </div>
+  </div>
+</header>
+
+<main class="container main-content">
+  <div class="no-print qr-controls">
+    <button type="button" onclick="window.print()" class="btn btn-primary">Print Counter Sign</button>
+    <a href="/admin/qr.png" class="btn btn-secondary">Download PNG</a>
+  </div>
+
+  {% if 'localhost' in site_url or '127.0.0.1' in site_url %}
+  <div class="alert alert-warning no-print" role="alert">
+    <strong>Local URL detected ({{ site_url }}):</strong> Before printing for the billing counter, deploy over HTTPS and set <code>PHARMA_SITE_URL</code> to your public domain so customers can scan and open it on their phones.
+  </div>
+  {% endif %}
+
+  <section class="qr-poster">
+    <p class="qr-eyebrow">Check Medicine Availability Online</p>
+    <h2 class="qr-pharmacy">{{ store.pharmacy_name }}</h2>
+    <p class="qr-licences">Form 20: {{ store.form20_number }} · Form 21: {{ store.form21_number }}</p>
+
+    <div class="qr-box" aria-label="QR code for {{ site_url }}">
+      {{ qr_svg | safe }}
+    </div>
+
+    <p class="qr-cta">Scan with your phone camera to check if a medicine is in stock.</p>
+    <p class="qr-url">{{ site_url }}</p>
+    <p class="qr-phone">Call to confirm: <strong>{{ store.phone }}</strong></p>
+  </section>
+</main>
+{% endblock %}

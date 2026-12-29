@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Upload Weekly Stock — Admin{% endblock %}
+
+{% block body %}
+<header class="admin-header">
+  <div class="container admin-header-inner">
+    <div>
+      <p class="eyebrow">Admin Area</p>
+      <h1 class="admin-title">Upload Weekly Stock</h1>
+    </div>
+    <div class="admin-header-actions">
+      <a href="/admin" class="btn btn-secondary btn-sm">&larr; Dashboard</a>
+    </div>
+  </div>
+</header>
+
+<main class="container main-content">
+  {% if error %}
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <section class="card">
+    <h2>Upload CSV or Excel (.xlsx)</h2>
+    <p class="muted">
+      Each upload is treated as your <strong>complete stock list</strong>: medicines with quantity 0 or missing from this file will be marked <strong>Out of stock</strong>.
+      You will preview all changes before anything is published.
+    </p>
+    <p class="privacy-note">
+      <strong>Privacy:</strong> Purchase price, margin, and supplier columns are never stored or displayed.
+    </p>
+
+    {% if last_upload %}
+      <p class="muted">Last published upload: <strong>{{ last_upload.filename }}</strong> on {{ last_upload.uploaded_at | ist_datetime }}</p>
+    {% endif %}
+
+    <form method="post" action="/admin/upload" enctype="multipart/form-data" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="field">
+        <label for="stock_file">Select Stock File (.csv or .xlsx)</label>
+        <input id="stock_file" name="stock_file" type="file" accept=".csv,.xlsx" required>
+      </div>
+
+      {% if saved_mapping %}
+      <div class="saved-mapping-box">
+        <p><strong>Remembered Column Mapping:</strong></p>
+        <ul>
+          <li>Brand Name: <code>{{ saved_mapping.brand_col }}</code></li>
+          <li>Generic Name: <code>{{ saved_mapping.generic_col or '(none)' }}</code></li>
+          <li>Manufacturer: <code>{{ saved_mapping.manufacturer_col or '(none)' }}</code></li>
+          <li>Quantity / Stock: <code>{{ saved_mapping.quantity_col }}</code></li>
+        </ul>
+        <label class="checkbox-label">
+          <input type="checkbox" name="remap" value="1">
+          Re-match columns manually for this upload
+        </label>
+      </div>
+      {% endif %}
+
+      <button type="submit" class="btn btn-primary">Continue to Preview</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

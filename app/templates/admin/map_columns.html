@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Match Columns — Admin{% endblock %}
+
+{% block body %}
+<header class="admin-header">
+  <div class="container admin-header-inner">
+    <div>
+      <p class="eyebrow">Admin Area · Step 2 of 3</p>
+      <h1 class="admin-title">Match Stock Columns</h1>
+    </div>
+    <div class="admin-header-actions">
+      <a href="/admin/upload" class="btn btn-secondary btn-sm">&larr; Back</a>
+    </div>
+  </div>
+</header>
+
+<main class="container main-content">
+  {% if error %}
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <section class="card">
+    <h2>File: {{ filename }} ({{ row_count }} rows)</h2>
+    <p class="muted">
+      Match your file's columns below once. We will remember this mapping for future weekly uploads.
+      Purchase price, margin, and supplier columns are automatically excluded.
+    </p>
+
+    <form method="post" action="/admin/upload/map" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="temp_token" value="{{ temp_token }}">
+
+      <div class="field">
+        <label for="brand_col">Brand Name <span class="req">*</span></label>
+        <select id="brand_col" name="brand_col" required>
+          <option value="">-- Select column --</option>
+          {% for h in headers %}
+            <option value="{{ h }}" {% if suggestions.brand_col == h %}selected{% endif %}>{{ h }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="generic_col">Generic Name (optional)</label>
+        <select id="generic_col" name="generic_col">
+          <option value="">-- None --</option>
+          {% for h in headers %}
+            <option value="{{ h }}" {% if suggestions.generic_col == h %}selected{% endif %}>{{ h }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="manufacturer_col">Manufacturer (optional)</label>
+        <select id="manufacturer_col" name="manufacturer_col">
+          <option value="">-- None --</option>
+          {% for h in headers %}
+            <option value="{{ h }}" {% if suggestions.manufacturer_col == h %}selected{% endif %}>{{ h }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="quantity_col">Quantity / Stock Status <span class="req">*</span></label>
+        <select id="quantity_col" name="quantity_col" required>
+          <option value="">-- Select column --</option>
+          {% for h in headers %}
+            <option value="{{ h }}" {% if suggestions.quantity_col == h %}selected{% endif %}>{{ h }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Save Mapping &amp; Preview Changes</button>
+    </form>
+  </section>
+
+  {% if sample_rows %}
+  <section class="card">
+    <h3>First {{ sample_rows | length }} Rows (Sample)</h3>
+    <div class="sample-cards">
+      {% for row in sample_rows %}
+      <div class="sample-row-card">
+        {% for h in headers %}
+          <div><span class="muted">{{ h }}:</span> <strong>{{ row[h] or '—' }}</strong></div>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+</main>
+{% endblock %}

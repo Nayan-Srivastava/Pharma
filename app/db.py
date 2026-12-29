@@ -1,0 +1,205 @@
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Iterator
+
+from PIL import Image, ImageDraw
+
+from app.auth import hash_password
+from app.config import Settings
+
+
+def _ensure_default_pharmacist_photo(media_dir: Path) -> str:
+    media_dir.mkdir(parents=True, exist_ok=True)
+    filename = "pharmacist.jpg"
+    dest = media_dir / filename
+    if not dest.exists():
+        img = Image.new("RGB", (240, 240), color=(230, 244, 241))
+        draw = ImageDraw.Draw(img)
+        # Clean pharmacist silhouette portrait
+        draw.ellipse((78, 42, 162, 126), fill=(15, 118, 110))
+        draw.pieslice((36, 134, 204, 280), start=180, end=360, fill=(15, 118, 110))
+        # Medical cross badge
+        draw.rectangle((108, 168, 132, 212), fill=(255, 255, 255))
+        draw.rectangle((98, 182, 142, 198), fill=(255, 255, 255))
+        img.save(dest, format="JPEG", quality=85, optimize=True)
+    return filename
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def get_connection(db_path: Path) -> sqlite3.Connection:
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_path), timeout=30.0, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL;")
+    conn.execute("PRAGMA synchronous=NORMAL;")
+    conn.execute("PRAGMA foreign_keys=ON;")
+    return conn
+
+
+@contextmanager
+def db_session(db_path: Path) -> Iterator[sqlite3.Connection]:
+    conn = get_connection(db_path)
+    try:
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+def init_db(settings: Settings) -> None:
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    settings.media_dir.mkdir(parents=True, exist_ok=True)
+    settings.backup_dir.mkdir(parents=True, exist_ok=True)
+    settings.tmp_dir.mkdir(parents=True, exist_ok=True)
+
+    with db_session(settings.db_path) as conn:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS store_info (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                pharmacy_name TEXT NOT NULL,
+                form20_number TEXT NOT NULL,
+                form21_number TEXT NOT NULL,
+                licence_holder TEXT NOT NULL,
+                licence_holder_address TEXT NOT NULL DEFAULT '',
+                premises_address TEXT NOT NULL,
+                pharmacist_name TEXT NOT NULL,
+                pharmacist_reg_no TEXT NOT NULL,
+                pharmacist_photo TEXT NOT NULL DEFAULT '',
+                phone TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS admin_users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                username TEXT UNIQUE NOT NULL,
+                password_hash TEXT NOT NULL,
+                must_change_password INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS medicines (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                brand_name TEXT NOT NULL,
+                generic_name TEXT NOT NULL DEFAULT '',
+                manufacturer TEXT NOT NULL DEFAULT '',
+                norm_key TEXT UNIQUE NOT NULL,
+                is_in_stock INTEGER NOT NULL DEFAULT 1,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_medicines_brand
+                ON medicines(brand_name COLLATE NOCASE);
+            CREATE INDEX IF NOT EXISTS idx_medicines_generic
+                ON medicines(generic_name COLLATE NOCASE);
+            CREATE INDEX IF NOT EXISTS idx_medicines_manufacturer
+                ON medicines(manufacturer COLLATE NOCASE);
+            CREATE INDEX IF NOT EXISTS idx_medicines_stock
+                ON medicines(is_in_stock, brand_name COLLATE NOCASE);
+
+            CREATE TABLE IF NOT EXISTS stock_uploads (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                uploaded_at TEXT NOT NULL,
+                filename TEXT NOT NULL,
+                total_rows INTEGER NOT NULL,
+                in_stock_count INTEGER NOT NULL,
+                out_of_stock_count INTEGER NOT NULL,
+                newly_out_of_stock_count INTEGER NOT NULL DEFAULT 0
+            );
+
+            CREATE TABLE IF NOT EXISTS column_mappings (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                brand_col TEXT NOT NULL,
+                generic_col TEXT NOT NULL DEFAULT '',
+                manufacturer_col TEXT NOT NULL DEFAULT '',
+                quantity_col TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS stock_previews (
+                token TEXT PRIMARY KEY,
+                created_at TEXT NOT NULL,
+                filename TEXT NOT NULL,
+                payload_json TEXT NOT NULL
+            );
+            """
+        )
+
+        # Ensure licence_holder_address column exists for existing databases
+        store_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(store_info)").fetchall()
+        }
+        if "licence_holder_address" not in store_cols:
+            conn.execute(
+                "ALTER TABLE store_info ADD COLUMN licence_holder_address TEXT NOT NULL DEFAULT ''"
+            )
+
+        existing_store = conn.execute("SELECT * FROM store_info WHERE id = 1").fetchone()
+        default_photo = _ensure_default_pharmacist_photo(settings.media_dir)
+        if not existing_store:
+            conn.execute(
+                """
+                INSERT INTO store_info (
+                    id, pharmacy_name, form20_number, form21_number,
+                    licence_holder, licence_holder_address, premises_address, pharmacist_name,
+                    pharmacist_reg_no, pharmacist_photo, phone, updated_at
+                ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "Gomti Nagar Medical Store",
+                    "UP-LKO-20-2024-041892",
+                    "UP-LKO-21-2024-041893",
+                    "Rajesh Kumar Verma",
+                    "4/218, Vivek Khand, Gomti Nagar, Lucknow, Uttar Pradesh - 226010",
+                    "Shop No. 14, Ground Floor, Patrakar Puram, Gomti Nagar, Lucknow, Uttar Pradesh - 226010",
+                    "Ankit Sharma",
+                    "UPPC-78452",
+                    default_photo,
+                    "+91-9839012345",
+                    utc_now_iso(),
+                ),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE store_info SET
+                    pharmacy_name = CASE WHEN pharmacy_name = 'Your Pharmacy Name (as on licence)' THEN 'Gomti Nagar Medical Store' ELSE pharmacy_name END,
+                    form20_number = CASE WHEN form20_number IN ('UP-XX-20-XXXXXX', 'Enter Form 20 licence number (as on licence)') THEN 'UP-LKO-20-2024-041892' ELSE form20_number END,
+                    form21_number = CASE WHEN form21_number IN ('UP-XX-21-XXXXXX', 'Enter Form 21 licence number (as on licence)') THEN 'UP-LKO-21-2024-041893' ELSE form21_number END,
+                    licence_holder = CASE WHEN licence_holder = 'Licence Holder Name' THEN 'Rajesh Kumar Verma' ELSE licence_holder END,
+                    licence_holder_address = CASE WHEN licence_holder_address = '' THEN '4/218, Vivek Khand, Gomti Nagar, Lucknow, Uttar Pradesh - 226010' ELSE licence_holder_address END,
+                    premises_address = CASE WHEN premises_address = 'Shop No. 1, Main Market, Uttar Pradesh - 226001' THEN 'Shop No. 14, Ground Floor, Patrakar Puram, Gomti Nagar, Lucknow, Uttar Pradesh - 226010' ELSE premises_address END,
+                    pharmacist_name = CASE WHEN pharmacist_name = 'Registered Pharmacist Name' THEN 'Ankit Sharma' ELSE pharmacist_name END,
+                    pharmacist_reg_no = CASE WHEN pharmacist_reg_no IN ('UPPC-XXXXXX', 'Enter UPPC registration number') THEN 'UPPC-78452' ELSE pharmacist_reg_no END,
+                    pharmacist_photo = CASE WHEN pharmacist_photo = '' THEN ? ELSE pharmacist_photo END,
+                    phone = CASE WHEN phone = '+91-9876543210' THEN '+91-9839012345' ELSE phone END
+                WHERE id = 1
+                """,
+                (default_photo,),
+            )
+
+        existing_admin = conn.execute(
+            "SELECT id FROM admin_users WHERE username = ?",
+            (settings.admin_user,),
+        ).fetchone()
+        if not existing_admin:
+            initial_pw = settings.admin_initial_password or "changeme123"
+            must_change = 0 if settings.admin_initial_password else 1
+            conn.execute(
+                """
+                INSERT INTO admin_users (username, password_hash, must_change_password, updated_at)
+                VALUES (?, ?, ?, ?)
+                """,
+                (settings.admin_user, hash_password(initial_pw), must_change, utc_now_iso()),
+            )

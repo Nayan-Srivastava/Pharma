@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Store &amp; Pharmacist Details — Admin{% endblock %}
+
+{% block body %}
+<header class="admin-header">
+  <div class="container admin-header-inner">
+    <div>
+      <p class="eyebrow">Admin Area</p>
+      <h1 class="admin-title">Store &amp; Pharmacist Details</h1>
+    </div>
+    <div class="admin-header-actions">
+      <a href="/admin" class="btn btn-secondary btn-sm">&larr; Dashboard</a>
+    </div>
+  </div>
+</header>
+
+<main class="container main-content">
+  {% if msg == 'saved' %}
+    <div class="alert alert-success" role="status">Store and pharmacist details updated.</div>
+  {% elif msg == 'password_saved' %}
+    <div class="alert alert-success" role="status">Admin password updated successfully.</div>
+  {% endif %}
+
+  {% if error %}
+    <div class="alert alert-danger" role="alert">{{ error }}</div>
+  {% endif %}
+
+  <section class="card">
+    <h2>Pharmacy &amp; Licence Information</h2>
+    <form method="post" action="/admin/store" enctype="multipart/form-data" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="field">
+        <label for="pharmacy_name">Pharmacy Name (as on licence)</label>
+        <input id="pharmacy_name" name="pharmacy_name" type="text" required value="{{ store.pharmacy_name }}">
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="form20_number">Form 20 Licence Number (full number as printed on licence)</label>
+          <input id="form20_number" name="form20_number" type="text" required value="{{ store.form20_number }}">
+        </div>
+        <div class="field">
+          <label for="form21_number">Form 21 Licence Number (full number as printed on licence)</label>
+          <input id="form21_number" name="form21_number" type="text" required value="{{ store.form21_number }}">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="licence_holder">Licence Holder Name</label>
+        <input id="licence_holder" name="licence_holder" type="text" required value="{{ store.licence_holder }}">
+      </div>
+
+      <div class="field">
+        <label for="licence_holder_address">Licence Holder Address (as on licence)</label>
+        <textarea id="licence_holder_address" name="licence_holder_address" rows="2" required>{{ store.licence_holder_address }}</textarea>
+      </div>
+
+      <div class="field">
+        <label for="premises_address">Premises Address (as on licence)</label>
+        <textarea id="premises_address" name="premises_address" rows="3" required>{{ store.premises_address }}</textarea>
+      </div>
+
+      <div class="field">
+        <label for="phone">Phone Number</label>
+        <input id="phone" name="phone" type="tel" required value="{{ store.phone }}">
+      </div>
+
+      <hr class="divider">
+      <h3>Registered Pharmacist</h3>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="pharmacist_name">Pharmacist Name</label>
+          <input id="pharmacist_name" name="pharmacist_name" type="text" required value="{{ store.pharmacist_name }}">
+        </div>
+        <div class="field">
+          <label for="pharmacist_reg_no">Registration Number</label>
+          <input id="pharmacist_reg_no" name="pharmacist_reg_no" type="text" required value="{{ store.pharmacist_reg_no }}">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="pharmacist_photo">Pharmacist Photo (JPG/PNG/WebP, automatically resized for fast mobile loading)</label>
+        {% if store.pharmacist_photo %}
+          <div class="current-photo-row">
+            <img src="/media/{{ store.pharmacist_photo }}?v={{ store.updated_at | urlencode }}" alt="Current pharmacist photo" class="pharmacist-photo" width="72" height="72">
+            <label class="checkbox-label">
+              <input type="checkbox" name="remove_photo" value="1">
+              Remove current photo
+            </label>
+          </div>
+        {% endif %}
+        <input id="pharmacist_photo" name="pharmacist_photo" type="file" accept="image/jpeg,image/png,image/webp">
+      </div>
+
+      <button type="submit" class="btn btn-primary">Save Store Details</button>
+    </form>
+  </section>
+
+  <section class="card" id="password-section">
+    <h2>Change Admin Password</h2>
+    <form method="post" action="/admin/password" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="field">
+        <label for="current_password">Current Password</label>
+        <input id="current_password" name="current_password" type="password" required autocomplete="current-password">
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label for="new_password">New Password (min 8 characters)</label>
+          <input id="new_password" name="new_password" type="password" minlength="8" required autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label for="confirm_password">Confirm New Password</label>
+          <input id="confirm_password" name="confirm_password" type="password" minlength="8" required autocomplete="new-password">
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-secondary">Update Password</button>
+    </form>
+  </section>
+</main>
+{% endblock %}

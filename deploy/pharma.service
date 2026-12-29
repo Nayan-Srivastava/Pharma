@@ -1,0 +1,20 @@
+[Unit]
+Description=Retail Medical Store Portal (FastAPI + SQLite)
+After=network.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/pharma
+Environment="PHARMA_DATA_DIR=/var/lib/pharma"
+Environment="PHARMA_HTTPS_ONLY=true"
+Environment="PHARMA_SITE_URL=https://yourstore.in"
+# Generate a strong key: python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+Environment="PHARMA_SECRET_KEY=CHANGE_ME_TO_A_RANDOM_SECRET"
+ExecStart=/opt/pharma/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
