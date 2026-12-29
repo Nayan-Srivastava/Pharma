@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{{ lang if lang is defined else 'en' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ store.pharmacy_name if store else 'Medical Store' }}{% endblock %}</title>
-  <link rel="stylesheet" href="/static/css/style.css">
+  <link rel="stylesheet" href="/static/css/style.css?v=3">
 </head>
 <body>
+  <div class="tricolour no-print" aria-hidden="true"><span class="s"></span><span class="w"></span><span class="g"></span></div>
   {% block body %}{% endblock %}
 </body>
 </html>

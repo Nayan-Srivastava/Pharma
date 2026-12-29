@@ -4,9 +4,12 @@
 {% block body %}
 <header class="admin-header">
   <div class="container admin-header-inner">
-    <div>
-      <p class="eyebrow">Admin Area</p>
-      <h1 class="admin-title">{{ store.pharmacy_name }}</h1>
+    <div class="brand-lockup">
+      <div class="rx-mark" aria-hidden="true">Rx</div>
+      <div>
+        <p class="eyebrow">Store Admin Portal</p>
+        <h1 class="admin-title">{{ store.pharmacy_name }}</h1>
+      </div>
     </div>
     <div class="admin-header-actions">
       <a href="/" class="btn btn-secondary btn-sm">Public Page</a>
@@ -37,20 +40,48 @@
     <div class="alert alert-success" role="status">Weekly stock list published successfully.</div>
   {% elif msg == 'toggled' %}
     <div class="alert alert-success" role="status">Medicine stock status updated.</div>
+  {% elif msg == 'price_updated' %}
+    <div class="alert alert-success" role="status">Medicine price updated.</div>
   {% endif %}
 
   <section class="admin-actions-grid" aria-label="Admin actions">
     <a href="/admin/upload" class="action-card action-primary">
-      <span class="action-title">Upload Weekly Stock</span>
-      <span class="action-desc">CSV or Excel (.xlsx) with preview</span>
+      <div class="action-icon" aria-hidden="true">
+        <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="17 8 12 3 7 8"/>
+          <line x1="12" y1="3" x2="12" y2="15"/>
+        </svg>
+      </div>
+      <div class="action-text">
+        <span class="action-title">Upload Weekly Stock</span>
+        <span class="action-desc">CSV or Excel (.xlsx) with preview</span>
+      </div>
     </a>
     <a href="/admin/store" class="action-card">
-      <span class="action-title">Store &amp; Pharmacist</span>
-      <span class="action-desc">Edit licence, address, phone, photo</span>
+      <div class="action-icon" aria-hidden="true">
+        <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <div class="action-text">
+        <span class="action-title">Store &amp; Pharmacist</span>
+        <span class="action-desc">Edit licence, address, phone, photo</span>
+      </div>
     </a>
     <a href="/admin/qr" class="action-card">
-      <span class="action-title">Print Counter QR</span>
-      <span class="action-desc">QR code for billing counter</span>
+      <div class="action-icon" aria-hidden="true">
+        <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="3" width="7" height="7"/>
+          <rect x="14" y="3" width="7" height="7"/>
+          <rect x="3" y="14" width="7" height="7"/>
+          <path d="M14 14h3v3h-3zM17 17h4v4h-4z"/>
+        </svg>
+      </div>
+      <div class="action-text">
+        <span class="action-title">Print Counter QR</span>
+        <span class="action-desc">QR code for billing counter</span>
+      </div>
     </a>
   </section>
 
@@ -81,8 +112,14 @@
 
     <form method="get" action="/admin" class="search-form">
       <div class="search-row">
-        <label for="admin-q" class="sr-only">Search medicines</label>
-        <input id="admin-q" type="search" name="q" value="{{ q }}" placeholder="Search brand, generic, or manufacturer...">
+        <div class="search-input-wrap">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <label for="admin-q" class="sr-only">Search medicines</label>
+          <input id="admin-q" type="search" name="q" value="{{ q }}" placeholder="Search brand, generic, or manufacturer...">
+        </div>
         <input type="hidden" name="status" value="{{ status }}">
         <button type="submit" class="btn btn-primary">Search</button>
       </div>
@@ -107,6 +144,15 @@
           </div>
           {% if med.generic_name %}<p class="med-generic">{{ med.generic_name }}</p>{% endif %}
           {% if med.manufacturer %}<p class="med-mfg">{{ med.manufacturer }}</p>{% endif %}
+          <form method="post" action="/admin/medicines/{{ med.id }}/price" class="price-edit-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="q" value="{{ q }}">
+            <input type="hidden" name="status" value="{{ status }}">
+            <input type="hidden" name="page" value="{{ page }}">
+            <label class="sr-only" for="m-price-{{ med.id }}">Price</label>
+            <input id="m-price-{{ med.id }}" type="text" name="selling_price" value="{{ med.selling_price }}" placeholder="₹0.00" class="price-input">
+            <button type="submit" class="btn btn-secondary btn-sm">Save Price</button>
+          </form>
           <form method="post" action="/admin/medicines/{{ med.id }}/toggle" class="toggle-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <input type="hidden" name="q" value="{{ q }}">
@@ -127,6 +173,7 @@
               <th>Brand Name</th>
               <th>Generic Name</th>
               <th>Manufacturer</th>
+              <th>Price</th>
               <th>Status</th>
               <th>Action</th>
             </tr>
@@ -137,6 +184,17 @@
               <td class="cell-brand">{{ med.brand_name }}</td>
               <td>{{ med.generic_name or '—' }}</td>
               <td>{{ med.manufacturer or '—' }}</td>
+              <td>
+                <form method="post" action="/admin/medicines/{{ med.id }}/price" class="price-edit-form">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="q" value="{{ q }}">
+                  <input type="hidden" name="status" value="{{ status }}">
+                  <input type="hidden" name="page" value="{{ page }}">
+                  <label class="sr-only" for="d-price-{{ med.id }}">Price</label>
+                  <input id="d-price-{{ med.id }}" type="text" name="selling_price" value="{{ med.selling_price }}" placeholder="₹0.00" class="price-input">
+                  <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+                </form>
+              </td>
               <td>
                 {% if med.is_in_stock %}
                   <span class="badge badge-in">In stock</span>
@@ -164,15 +222,15 @@
       {% if total_pages > 1 %}
       <nav class="pagination" aria-label="Admin stock pages">
         {% if page > 1 %}
-          <a class="btn btn-secondary" href="/admin?q={{ q | urlencode }}&status={{ status }}&page={{ page - 1 }}">Previous</a>
+          <a class="btn btn-secondary" href="/admin?q={{ q | urlencode }}&status={{ status }}&page={{ page - 1 }}">&larr; Previous</a>
         {% else %}
-          <span class="btn btn-disabled">Previous</span>
+          <span class="btn btn-disabled">&larr; Previous</span>
         {% endif %}
         <span class="page-info">Page {{ page }} of {{ total_pages }}</span>
         {% if page < total_pages %}
-          <a class="btn btn-secondary" href="/admin?q={{ q | urlencode }}&status={{ status }}&page={{ page + 1 }}">Next</a>
+          <a class="btn btn-secondary" href="/admin?q={{ q | urlencode }}&status={{ status }}&page={{ page + 1 }}">Next &rarr;</a>
         {% else %}
-          <span class="btn btn-disabled">Next</span>
+          <span class="btn btn-disabled">Next &rarr;</span>
         {% endif %}
       </nav>
       {% endif %}

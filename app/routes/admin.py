@@ -9,12 +9,14 @@ from typing import Optional
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+import httpx
 
 from app.auth import (
     LoginRateLimiter,
     SESSION_COOKIE_NAME,
     SESSION_MAX_AGE_SECONDS,
+    create_csrf_token,
     create_session_token,
     hash_password,
     password_version,
@@ -22,6 +24,7 @@ from app.auth import (
     verify_password,
 )
 from app.db import db_session
+from app.i18n import transliterate_to_hindi
 from app.image_utils import process_pharmacist_photo
 from app.qr_utils import generate_qr_png, generate_qr_svg
 from app.repository import (
@@ -35,11 +38,13 @@ from app.repository import (
     search_medicines,
     toggle_medicine_stock,
     update_admin_password,
+    update_medicine_price,
     update_store_info,
 )
 from app.stock_import import (
     StockImportError,
     build_sanitized_preview,
+    format_selling_price,
     is_sensitive_header,
     parse_spreadsheet_bytes,
     publish_preview,
@@ -119,7 +124,7 @@ def login_page(request: Request):
         request,
         "admin/login.html",
         {
-            "csrf_token": get_csrf_for_request(request, settings),
+            "csrf_token": create_csrf_token(settings.secret_key, ""),
             "error": "",
         },
     )
@@ -136,7 +141,16 @@ def login_submit(
     csrf_token: str = Form(...),
 ):
     settings = request.app.state.settings
-    _check_csrf(request, csrf_token)
+    if not verify_csrf_token(settings.secret_key, csrf_token, ""):
+        return templates.TemplateResponse(
+            request,
+            "admin/login.html",
+            {
+                "csrf_token": create_csrf_token(settings.secret_key, ""),
+                "error": "Session expired. Please sign in again.",
+            },
+            status_code=403,
+        )
 
     client_ip = get_client_ip(request)
     if login_limiter.is_blocked(client_ip):
@@ -144,7 +158,7 @@ def login_submit(
             request,
             "admin/login.html",
             {
-                "csrf_token": get_csrf_for_request(request, settings),
+                "csrf_token": create_csrf_token(settings.secret_key, ""),
                 "error": "Too many failed login attempts. Please wait 5 minutes and try again.",
             },
             status_code=429,
@@ -157,7 +171,7 @@ def login_submit(
             request,
             "admin/login.html",
             {
-                "csrf_token": get_csrf_for_request(request, settings),
+                "csrf_token": create_csrf_token(settings.secret_key, ""),
                 "error": "Invalid username or password.",
             },
             status_code=401,
@@ -274,6 +288,54 @@ def toggle_medicine(
     return RedirectResponse(f"/admin?{params}", status_code=303)
 
 
+@router.post("/medicines/{medicine_id}/price")
+def edit_medicine_price(
+    request: Request,
+    medicine_id: int,
+    csrf_token: str = Form(...),
+    selling_price: str = Form(default=""),
+    q: str = Form(default=""),
+    status: str = Form(default="all"),
+    page: int = Form(default=1),
+):
+    _require_admin(request)
+    _check_csrf(request, csrf_token)
+    settings = request.app.state.settings
+    formatted = format_selling_price(selling_price)
+    update_medicine_price(settings.db_path, medicine_id, formatted)
+    params = urlencode({"q": q, "status": status, "page": page, "msg": "price_updated"})
+    return RedirectResponse(f"/admin?{params}", status_code=303)
+
+
+@router.get("/transliterate")
+async def transliterate_endpoint(
+    request: Request,
+    text: str = Query(default="", max_length=400),
+):
+    _require_admin(request)
+    cleaned = text.strip()
+    if not cleaned:
+        return JSONResponse({"hindi": ""})
+
+    # Try Google Input Tools for natural Hindi spelling; fall back to offline transliterator
+    try:
+        async with httpx.AsyncClient(timeout=1.5) as client:
+            res = await client.get(
+                "https://inputtools.google.com/request",
+                params={"text": cleaned, "itc": "hi-t-i0-und", "num": "1", "cp": "0", "cs": "1", "ie": "utf-8", "oe": "utf-8"},
+            )
+            if res.status_code == 200:
+                data = res.json()
+                if isinstance(data, list) and len(data) >= 2 and data[0] == "SUCCESS":
+                    candidates = data[1]
+                    if candidates and candidates[0] and len(candidates[0]) >= 2 and candidates[0][1]:
+                        return JSONResponse({"hindi": candidates[0][1][0]})
+    except Exception:
+        pass
+
+    return JSONResponse({"hindi": transliterate_to_hindi(cleaned)})
+
+
 @router.get("/store", response_class=HTMLResponse)
 def edit_store_page(request: Request, msg: str = Query(default="")):
     _require_admin(request)
@@ -296,14 +358,20 @@ async def edit_store_submit(
     request: Request,
     csrf_token: str = Form(...),
     pharmacy_name: str = Form(...),
+    pharmacy_name_hi: str = Form(default=""),
     form20_number: str = Form(...),
     form21_number: str = Form(...),
     licence_holder: str = Form(...),
+    licence_holder_hi: str = Form(default=""),
     licence_holder_address: str = Form(...),
+    licence_holder_address_hi: str = Form(default=""),
     premises_address: str = Form(...),
+    premises_address_hi: str = Form(default=""),
     pharmacist_name: str = Form(...),
+    pharmacist_name_hi: str = Form(default=""),
     pharmacist_reg_no: str = Form(...),
     phone: str = Form(...),
+    map_url: str = Form(default=""),
     remove_photo: str = Form(default=""),
     pharmacist_photo: Optional[UploadFile] = File(default=None),
 ):
@@ -337,6 +405,24 @@ async def edit_store_submit(
                 status_code=400,
             )
 
+    clean_map_url = map_url.strip()
+    if clean_map_url:
+        if len(clean_map_url) > 500 or not (
+            clean_map_url.startswith("https://") or clean_map_url.startswith("http://")
+        ):
+            store = get_store_info(settings.db_path)
+            return templates.TemplateResponse(
+                request,
+                "admin/store.html",
+                {
+                    "store": store,
+                    "csrf_token": get_csrf_for_request(request, settings),
+                    "msg": "",
+                    "error": "Map location URL must start with https:// or http:// (max 500 characters).",
+                },
+                status_code=400,
+            )
+
     photo_filename: Optional[str] = None
     if remove_photo == "1":
         photo_filename = ""
@@ -363,14 +449,20 @@ async def edit_store_submit(
     update_store_info(
         settings.db_path,
         pharmacy_name=pharmacy_name,
+        pharmacy_name_hi=pharmacy_name_hi.strip() or transliterate_to_hindi(pharmacy_name),
         form20_number=form20_number,
         form21_number=form21_number,
         licence_holder=licence_holder,
+        licence_holder_hi=licence_holder_hi.strip() or transliterate_to_hindi(licence_holder),
         licence_holder_address=licence_holder_address,
+        licence_holder_address_hi=licence_holder_address_hi.strip() or transliterate_to_hindi(licence_holder_address),
         premises_address=premises_address,
+        premises_address_hi=premises_address_hi.strip() or transliterate_to_hindi(premises_address),
         pharmacist_name=pharmacist_name,
+        pharmacist_name_hi=pharmacist_name_hi.strip() or transliterate_to_hindi(pharmacist_name),
         pharmacist_reg_no=pharmacist_reg_no,
         phone=phone,
+        map_url=clean_map_url,
         pharmacist_photo=photo_filename,
     )
     return RedirectResponse("/admin/store?msg=saved", status_code=303)
@@ -511,11 +603,13 @@ async def upload_file_submit(
         generic_col = saved_mapping["generic_col"]
         manufacturer_col = saved_mapping["manufacturer_col"]
         quantity_col = saved_mapping["quantity_col"]
+        price_col = saved_mapping.get("price_col", "")
         all_present = (
             brand_col in headers
             and quantity_col in headers
             and (not generic_col or generic_col in headers)
             and (not manufacturer_col or manufacturer_col in headers)
+            and (not price_col or price_col in headers)
         )
         if all_present:
             try:
@@ -527,6 +621,7 @@ async def upload_file_submit(
                     generic_col=generic_col,
                     manufacturer_col=manufacturer_col,
                     quantity_col=quantity_col,
+                    price_col=price_col,
                 )
                 return RedirectResponse(f"/admin/upload/preview/{preview.token}", status_code=303)
             except StockImportError as exc:
@@ -549,7 +644,7 @@ async def upload_file_submit(
 
     suggestions = suggest_column_mapping(safe_headers)
     if saved_mapping:
-        for k in ("brand_col", "generic_col", "manufacturer_col", "quantity_col"):
+        for k in ("brand_col", "generic_col", "manufacturer_col", "quantity_col", "price_col"):
             if saved_mapping.get(k) in safe_headers:
                 suggestions[k] = saved_mapping[k]
 
@@ -591,6 +686,7 @@ def map_columns_submit(
     generic_col: str = Form(default=""),
     manufacturer_col: str = Form(default=""),
     quantity_col: str = Form(...),
+    price_col: str = Form(default=""),
 ):
     _require_admin(request)
     _check_csrf(request, csrf_token)
@@ -613,6 +709,8 @@ def map_columns_submit(
             generic_col = ""
         if manufacturer_col and manufacturer_col not in headers:
             manufacturer_col = ""
+        if price_col and price_col not in headers:
+            price_col = ""
 
         preview = build_sanitized_preview(
             settings.db_path,
@@ -622,6 +720,7 @@ def map_columns_submit(
             generic_col=generic_col,
             manufacturer_col=manufacturer_col,
             quantity_col=quantity_col,
+            price_col=price_col,
         )
         save_column_mapping(
             settings.db_path,
@@ -629,6 +728,7 @@ def map_columns_submit(
             generic_col=generic_col,
             manufacturer_col=manufacturer_col,
             quantity_col=quantity_col,
+            price_col=price_col,
         )
         temp_path.unlink(missing_ok=True)
         return RedirectResponse(f"/admin/upload/preview/{preview.token}", status_code=303)

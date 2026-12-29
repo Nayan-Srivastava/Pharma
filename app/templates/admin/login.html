@@ -4,8 +4,13 @@
 {% block body %}
 <main class="container auth-container">
   <div class="card auth-card">
-    <p class="eyebrow">Store Administration</p>
-    <h1>Admin Login</h1>
+    <div class="auth-header">
+      <div class="rx-mark" aria-hidden="true">Rx</div>
+      <div>
+        <p class="eyebrow">Store Administration</p>
+        <h1>Admin Login</h1>
+      </div>
+    </div>
 
     {% if error %}
       <div class="alert alert-danger" role="alert">{{ error }}</div>

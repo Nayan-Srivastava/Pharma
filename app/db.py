@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 
 from app.auth import hash_password
 from app.config import Settings
+from app.i18n import transliterate_to_hindi
 
 
 def _ensure_default_pharmacist_photo(media_dir: Path) -> str:
@@ -68,15 +69,21 @@ def init_db(settings: Settings) -> None:
             CREATE TABLE IF NOT EXISTS store_info (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
                 pharmacy_name TEXT NOT NULL,
+                pharmacy_name_hi TEXT NOT NULL DEFAULT '',
                 form20_number TEXT NOT NULL,
                 form21_number TEXT NOT NULL,
                 licence_holder TEXT NOT NULL,
+                licence_holder_hi TEXT NOT NULL DEFAULT '',
                 licence_holder_address TEXT NOT NULL DEFAULT '',
+                licence_holder_address_hi TEXT NOT NULL DEFAULT '',
                 premises_address TEXT NOT NULL,
+                premises_address_hi TEXT NOT NULL DEFAULT '',
                 pharmacist_name TEXT NOT NULL,
+                pharmacist_name_hi TEXT NOT NULL DEFAULT '',
                 pharmacist_reg_no TEXT NOT NULL,
                 pharmacist_photo TEXT NOT NULL DEFAULT '',
                 phone TEXT NOT NULL,
+                map_url TEXT NOT NULL DEFAULT '',
                 updated_at TEXT NOT NULL
             );
 
@@ -95,6 +102,7 @@ def init_db(settings: Settings) -> None:
                 manufacturer TEXT NOT NULL DEFAULT '',
                 norm_key TEXT UNIQUE NOT NULL,
                 is_in_stock INTEGER NOT NULL DEFAULT 1,
+                selling_price TEXT NOT NULL DEFAULT '',
                 updated_at TEXT NOT NULL
             );
 
@@ -123,6 +131,7 @@ def init_db(settings: Settings) -> None:
                 generic_col TEXT NOT NULL DEFAULT '',
                 manufacturer_col TEXT NOT NULL DEFAULT '',
                 quantity_col TEXT NOT NULL,
+                price_col TEXT NOT NULL DEFAULT '',
                 updated_at TEXT NOT NULL
             );
 
@@ -135,15 +144,43 @@ def init_db(settings: Settings) -> None:
             """
         )
 
-        # Ensure licence_holder_address column exists for existing databases
+        # Ensure selling_price and price_col exist for existing databases
+        med_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(medicines)").fetchall()
+        }
+        if "selling_price" not in med_cols:
+            conn.execute(
+                "ALTER TABLE medicines ADD COLUMN selling_price TEXT NOT NULL DEFAULT ''"
+            )
+
+        map_cols = {
+            row["name"]
+            for row in conn.execute("PRAGMA table_info(column_mappings)").fetchall()
+        }
+        if "price_col" not in map_cols:
+            conn.execute(
+                "ALTER TABLE column_mappings ADD COLUMN price_col TEXT NOT NULL DEFAULT ''"
+            )
+
+        # Ensure licence_holder_address and Hindi columns exist for existing databases
         store_cols = {
             row["name"]
             for row in conn.execute("PRAGMA table_info(store_info)").fetchall()
         }
-        if "licence_holder_address" not in store_cols:
-            conn.execute(
-                "ALTER TABLE store_info ADD COLUMN licence_holder_address TEXT NOT NULL DEFAULT ''"
-            )
+        for col_name in (
+            "licence_holder_address",
+            "pharmacy_name_hi",
+            "licence_holder_hi",
+            "licence_holder_address_hi",
+            "premises_address_hi",
+            "pharmacist_name_hi",
+            "map_url",
+        ):
+            if col_name not in store_cols:
+                conn.execute(
+                    f"ALTER TABLE store_info ADD COLUMN {col_name} TEXT NOT NULL DEFAULT ''"
+                )
 
         existing_store = conn.execute("SELECT * FROM store_info WHERE id = 1").fetchone()
         default_photo = _ensure_default_pharmacist_photo(settings.media_dir)
@@ -151,19 +188,25 @@ def init_db(settings: Settings) -> None:
             conn.execute(
                 """
                 INSERT INTO store_info (
-                    id, pharmacy_name, form20_number, form21_number,
-                    licence_holder, licence_holder_address, premises_address, pharmacist_name,
+                    id, pharmacy_name, pharmacy_name_hi, form20_number, form21_number,
+                    licence_holder, licence_holder_hi, licence_holder_address, licence_holder_address_hi,
+                    premises_address, premises_address_hi, pharmacist_name, pharmacist_name_hi,
                     pharmacist_reg_no, pharmacist_photo, phone, updated_at
-                ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     "Gomti Nagar Medical Store",
+                    "गोमती नगर मेडिकल स्टोर",
                     "UP-LKO-20-2024-041892",
                     "UP-LKO-21-2024-041893",
                     "Rajesh Kumar Verma",
+                    "राजेश कुमार वर्मा",
                     "4/218, Vivek Khand, Gomti Nagar, Lucknow, Uttar Pradesh - 226010",
+                    "4/218, विवेक खंड, गोमती नगर, लखनऊ, उत्तर प्रदेश - 226010",
                     "Shop No. 14, Ground Floor, Patrakar Puram, Gomti Nagar, Lucknow, Uttar Pradesh - 226010",
+                    "दुकान नं. 14, ग्राउंड फ्लोर, पत्रकार पुरम, गोमती नगर, लखनऊ, उत्तर प्रदेश - 226010",
                     "Ankit Sharma",
+                    "अंकित शर्मा",
                     "UPPC-78452",
                     default_photo,
                     "+91-9839012345",
@@ -188,6 +231,26 @@ def init_db(settings: Settings) -> None:
                 """,
                 (default_photo,),
             )
+            refreshed = conn.execute("SELECT * FROM store_info WHERE id = 1").fetchone()
+            if refreshed:
+                conn.execute(
+                    """
+                    UPDATE store_info SET
+                        pharmacy_name_hi = CASE WHEN pharmacy_name_hi = '' THEN ? ELSE pharmacy_name_hi END,
+                        licence_holder_hi = CASE WHEN licence_holder_hi = '' THEN ? ELSE licence_holder_hi END,
+                        licence_holder_address_hi = CASE WHEN licence_holder_address_hi = '' THEN ? ELSE licence_holder_address_hi END,
+                        premises_address_hi = CASE WHEN premises_address_hi = '' THEN ? ELSE premises_address_hi END,
+                        pharmacist_name_hi = CASE WHEN pharmacist_name_hi = '' THEN ? ELSE pharmacist_name_hi END
+                    WHERE id = 1
+                    """,
+                    (
+                        transliterate_to_hindi(refreshed["pharmacy_name"]),
+                        transliterate_to_hindi(refreshed["licence_holder"]),
+                        transliterate_to_hindi(refreshed["licence_holder_address"]),
+                        transliterate_to_hindi(refreshed["premises_address"]),
+                        transliterate_to_hindi(refreshed["pharmacist_name"]),
+                    ),
+                )
 
         existing_admin = conn.execute(
             "SELECT id FROM admin_users WHERE username = ?",

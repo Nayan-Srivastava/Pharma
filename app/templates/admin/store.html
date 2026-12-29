@@ -30,9 +30,15 @@
     <form method="post" action="/admin/store" enctype="multipart/form-data" class="stack-form">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 
-      <div class="field">
-        <label for="pharmacy_name">Pharmacy Name (as on licence)</label>
-        <input id="pharmacy_name" name="pharmacy_name" type="text" required value="{{ store.pharmacy_name }}">
+      <div class="field-row">
+        <div class="field">
+          <label for="pharmacy_name">Pharmacy Name (as on licence)</label>
+          <input id="pharmacy_name" name="pharmacy_name" type="text" required value="{{ store.pharmacy_name }}">
+        </div>
+        <div class="field">
+          <label for="pharmacy_name_hi">Pharmacy Name (Hindi / हिंदी — auto-filled &amp; editable)</label>
+          <input id="pharmacy_name_hi" name="pharmacy_name_hi" type="text" value="{{ store.pharmacy_name_hi }}">
+        </div>
       </div>
 
       <div class="field-row">
@@ -46,24 +52,60 @@
         </div>
       </div>
 
-      <div class="field">
-        <label for="licence_holder">Licence Holder Name</label>
-        <input id="licence_holder" name="licence_holder" type="text" required value="{{ store.licence_holder }}">
+      <div class="field-row">
+        <div class="field">
+          <label for="licence_holder">Licence Holder Name</label>
+          <input id="licence_holder" name="licence_holder" type="text" required value="{{ store.licence_holder }}">
+        </div>
+        <div class="field">
+          <label for="licence_holder_hi">Licence Holder Name (Hindi / हिंदी)</label>
+          <input id="licence_holder_hi" name="licence_holder_hi" type="text" value="{{ store.licence_holder_hi }}">
+        </div>
       </div>
 
-      <div class="field">
-        <label for="licence_holder_address">Licence Holder Address (as on licence)</label>
-        <textarea id="licence_holder_address" name="licence_holder_address" rows="2" required>{{ store.licence_holder_address }}</textarea>
+      <div class="field-row">
+        <div class="field">
+          <label for="licence_holder_address">Licence Holder Address (as on licence)</label>
+          <textarea id="licence_holder_address" name="licence_holder_address" rows="2" required>{{ store.licence_holder_address }}</textarea>
+        </div>
+        <div class="field">
+          <label for="licence_holder_address_hi">Licence Holder Address (Hindi / हिंदी)</label>
+          <textarea id="licence_holder_address_hi" name="licence_holder_address_hi" rows="2">{{ store.licence_holder_address_hi }}</textarea>
+        </div>
       </div>
 
-      <div class="field">
-        <label for="premises_address">Premises Address (as on licence)</label>
-        <textarea id="premises_address" name="premises_address" rows="3" required>{{ store.premises_address }}</textarea>
+      <div class="field-row">
+        <div class="field">
+          <label for="premises_address">Premises Address (as on licence)</label>
+          <textarea id="premises_address" name="premises_address" rows="3" required>{{ store.premises_address }}</textarea>
+        </div>
+        <div class="field">
+          <label for="premises_address_hi">Premises Address (Hindi / हिंदी)</label>
+          <textarea id="premises_address_hi" name="premises_address_hi" rows="3">{{ store.premises_address_hi }}</textarea>
+        </div>
       </div>
 
       <div class="field">
         <label for="phone">Phone Number</label>
         <input id="phone" name="phone" type="tel" required value="{{ store.phone }}">
+      </div>
+
+      <div class="field">
+        <label for="map_url">Store Map Location (optional)</label>
+        <div class="input-with-btn">
+          <input id="map_url" name="map_url" type="url" placeholder="https://www.google.com/maps?q=26.8467,80.9462" value="{{ store.map_url }}">
+          <button type="button" id="toggle-map-picker" class="btn btn-secondary btn-sm">Add / Mark on Map</button>
+        </div>
+      </div>
+
+      <div id="map-picker-panel" class="map-picker-panel" hidden>
+        <div class="map-toolbar">
+          <input id="map-search-input" type="text" placeholder="Search area or city (e.g. Gomti Nagar, Lucknow)">
+          <button type="button" id="map-search-btn" class="btn btn-secondary btn-sm">Find</button>
+          <button type="button" id="map-gps-btn" class="btn btn-secondary btn-sm">Use My GPS</button>
+        </div>
+        <div id="store-map" class="map-canvas" aria-label="Interactive map to mark store location"></div>
+        <p id="map-status" class="map-status">Tap or click anywhere on the map to mark your medical store location.</p>
       </div>
 
       <hr class="divider">
@@ -75,9 +117,14 @@
           <input id="pharmacist_name" name="pharmacist_name" type="text" required value="{{ store.pharmacist_name }}">
         </div>
         <div class="field">
-          <label for="pharmacist_reg_no">Registration Number</label>
-          <input id="pharmacist_reg_no" name="pharmacist_reg_no" type="text" required value="{{ store.pharmacist_reg_no }}">
+          <label for="pharmacist_name_hi">Pharmacist Name (Hindi / हिंदी)</label>
+          <input id="pharmacist_name_hi" name="pharmacist_name_hi" type="text" value="{{ store.pharmacist_name_hi }}">
         </div>
+      </div>
+
+      <div class="field">
+        <label for="pharmacist_reg_no">Registration Number</label>
+        <input id="pharmacist_reg_no" name="pharmacist_reg_no" type="text" required value="{{ store.pharmacist_reg_no }}">
       </div>
 
       <div class="field">
@@ -123,4 +170,8 @@
     </form>
   </section>
 </main>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+<script src="/static/js/transliterate.js" defer></script>
+<script src="/static/js/map_picker.js" defer></script>
 {% endblock %}

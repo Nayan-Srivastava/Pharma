@@ -17,14 +17,20 @@ def update_store_info(
     db_path: Path,
     *,
     pharmacy_name: str,
+    pharmacy_name_hi: str = "",
     form20_number: str,
     form21_number: str,
     licence_holder: str,
+    licence_holder_hi: str = "",
     licence_holder_address: str,
+    licence_holder_address_hi: str = "",
     premises_address: str,
+    premises_address_hi: str = "",
     pharmacist_name: str,
+    pharmacist_name_hi: str = "",
     pharmacist_reg_no: str,
     phone: str,
+    map_url: str = "",
     pharmacist_photo: Optional[str] = None,
 ) -> None:
     with db_session(db_path) as conn:
@@ -32,22 +38,31 @@ def update_store_info(
             conn.execute(
                 """
                 UPDATE store_info SET
-                    pharmacy_name = ?, form20_number = ?, form21_number = ?,
-                    licence_holder = ?, licence_holder_address = ?, premises_address = ?, pharmacist_name = ?,
-                    pharmacist_reg_no = ?, pharmacist_photo = ?, phone = ?, updated_at = ?
+                    pharmacy_name = ?, pharmacy_name_hi = ?, form20_number = ?, form21_number = ?,
+                    licence_holder = ?, licence_holder_hi = ?,
+                    licence_holder_address = ?, licence_holder_address_hi = ?,
+                    premises_address = ?, premises_address_hi = ?,
+                    pharmacist_name = ?, pharmacist_name_hi = ?,
+                    pharmacist_reg_no = ?, pharmacist_photo = ?, phone = ?, map_url = ?, updated_at = ?
                 WHERE id = 1
                 """,
                 (
                     pharmacy_name.strip(),
+                    pharmacy_name_hi.strip(),
                     form20_number.strip(),
                     form21_number.strip(),
                     licence_holder.strip(),
+                    licence_holder_hi.strip(),
                     licence_holder_address.strip(),
+                    licence_holder_address_hi.strip(),
                     premises_address.strip(),
+                    premises_address_hi.strip(),
                     pharmacist_name.strip(),
+                    pharmacist_name_hi.strip(),
                     pharmacist_reg_no.strip(),
                     pharmacist_photo,
                     phone.strip(),
+                    map_url.strip(),
                     utc_now_iso(),
                 ),
             )
@@ -55,21 +70,30 @@ def update_store_info(
             conn.execute(
                 """
                 UPDATE store_info SET
-                    pharmacy_name = ?, form20_number = ?, form21_number = ?,
-                    licence_holder = ?, licence_holder_address = ?, premises_address = ?, pharmacist_name = ?,
-                    pharmacist_reg_no = ?, phone = ?, updated_at = ?
+                    pharmacy_name = ?, pharmacy_name_hi = ?, form20_number = ?, form21_number = ?,
+                    licence_holder = ?, licence_holder_hi = ?,
+                    licence_holder_address = ?, licence_holder_address_hi = ?,
+                    premises_address = ?, premises_address_hi = ?,
+                    pharmacist_name = ?, pharmacist_name_hi = ?,
+                    pharmacist_reg_no = ?, phone = ?, map_url = ?, updated_at = ?
                 WHERE id = 1
                 """,
                 (
                     pharmacy_name.strip(),
+                    pharmacy_name_hi.strip(),
                     form20_number.strip(),
                     form21_number.strip(),
                     licence_holder.strip(),
+                    licence_holder_hi.strip(),
                     licence_holder_address.strip(),
+                    licence_holder_address_hi.strip(),
                     premises_address.strip(),
+                    premises_address_hi.strip(),
                     pharmacist_name.strip(),
+                    pharmacist_name_hi.strip(),
                     pharmacist_reg_no.strip(),
                     phone.strip(),
+                    map_url.strip(),
                     utc_now_iso(),
                 ),
             )
@@ -134,7 +158,7 @@ def search_medicines(
 
         rows = conn.execute(
             f"""
-            SELECT id, brand_name, generic_name, manufacturer, is_in_stock, updated_at
+            SELECT id, brand_name, generic_name, manufacturer, is_in_stock, selling_price, updated_at
             FROM medicines
             {where_sql}
             ORDER BY is_in_stock DESC, brand_name COLLATE NOCASE ASC
@@ -175,10 +199,19 @@ def toggle_medicine_stock(db_path: Path, medicine_id: int) -> Optional[bool]:
         return bool(new_val)
 
 
+def update_medicine_price(db_path: Path, medicine_id: int, selling_price: str) -> bool:
+    with db_session(db_path) as conn:
+        cur = conn.execute(
+            "UPDATE medicines SET selling_price = ?, updated_at = ? WHERE id = ?",
+            (selling_price, utc_now_iso(), medicine_id),
+        )
+        return cur.rowcount > 0
+
+
 def get_column_mapping(db_path: Path) -> Optional[dict[str, str]]:
     with db_session(db_path) as conn:
         row = conn.execute(
-            "SELECT brand_col, generic_col, manufacturer_col, quantity_col FROM column_mappings WHERE id = 1"
+            "SELECT brand_col, generic_col, manufacturer_col, quantity_col, price_col FROM column_mappings WHERE id = 1"
         ).fetchone()
         return dict(row) if row else None
 
@@ -190,20 +223,22 @@ def save_column_mapping(
     generic_col: str,
     manufacturer_col: str,
     quantity_col: str,
+    price_col: str = "",
 ) -> None:
     with db_session(db_path) as conn:
         conn.execute(
             """
-            INSERT INTO column_mappings (id, brand_col, generic_col, manufacturer_col, quantity_col, updated_at)
-            VALUES (1, ?, ?, ?, ?, ?)
+            INSERT INTO column_mappings (id, brand_col, generic_col, manufacturer_col, quantity_col, price_col, updated_at)
+            VALUES (1, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 brand_col = excluded.brand_col,
                 generic_col = excluded.generic_col,
                 manufacturer_col = excluded.manufacturer_col,
                 quantity_col = excluded.quantity_col,
+                price_col = excluded.price_col,
                 updated_at = excluded.updated_at
             """,
-            (brand_col, generic_col, manufacturer_col, quantity_col, utc_now_iso()),
+            (brand_col, generic_col, manufacturer_col, quantity_col, price_col, utc_now_iso()),
         )
 
 

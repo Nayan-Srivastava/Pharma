@@ -1,67 +1,115 @@
 {% extends "base.html" %}
-{% block title %}{{ store.pharmacy_name }} — Medicine Availability{% endblock %}
+{% set display_pharmacy_name = (store.pharmacy_name_hi if lang == 'hi' and store.pharmacy_name_hi else store.pharmacy_name) %}
+{% set display_holder = (store.licence_holder_hi if lang == 'hi' and store.licence_holder_hi else store.licence_holder) %}
+{% set display_holder_addr = (store.licence_holder_address_hi if lang == 'hi' and store.licence_holder_address_hi else (store.licence_holder_address or store.premises_address)) %}
+{% set display_premises_addr = (store.premises_address_hi if lang == 'hi' and store.premises_address_hi else store.premises_address) %}
+{% set display_pharmacist = (store.pharmacist_name_hi if lang == 'hi' and store.pharmacist_name_hi else store.pharmacist_name) %}
+{% block title %}{{ display_pharmacy_name }} — {{ t.col_availability }}{% endblock %}
 
 {% block body %}
-<header class="site-header">
+<header class="site-header" id="store-details">
   <div class="container">
     <div class="header-top">
-      <div>
-        <p class="eyebrow">Retail Medical Store · Uttar Pradesh</p>
-        <h1 class="store-title">{{ store.pharmacy_name }}</h1>
+      <div class="brand-lockup">
+        <div class="rx-mark" aria-hidden="true">Rx</div>
+        <div>
+          <p class="eyebrow">{{ t.page_subtitle }}</p>
+          <h1 class="store-title">{{ display_pharmacy_name }}</h1>
+          <div class="licence-chips">
+            <span class="licence-chip">{{ t.form20 }}: {{ store.form20_number }}</span>
+            <span class="licence-chip">{{ t.form21 }}: {{ store.form21_number }}</span>
+          </div>
+        </div>
       </div>
-      <a class="call-btn" href="tel:{{ store.phone | replace(' ', '') }}">
-        Call {{ store.phone }}
-      </a>
+
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <a href="/?q={{ q | urlencode }}&status={{ status }}&page={{ page }}&lang=en" class="lang-btn {% if lang == 'en' %}active{% endif %}">English</a>
+          <a href="/?q={{ q | urlencode }}&status={{ status }}&page={{ page }}&lang=hi" class="lang-btn {% if lang == 'hi' %}active{% endif %}">हिंदी</a>
+        </div>
+        <a class="call-btn" href="tel:{{ store.phone | replace(' ', '') }}">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+          </svg>
+          <span>{{ t.call_btn }} {{ store.phone }}</span>
+        </a>
+        {% if store.map_url %}
+        <a class="btn btn-secondary" href="{{ store.map_url }}" target="_blank" rel="noopener noreferrer">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+          <span>{{ t.directions_btn }}</span>
+        </a>
+        {% endif %}
+      </div>
     </div>
 
     <div class="store-details-grid">
       <div class="detail-card">
-        <h2>Licence &amp; Premises</h2>
+        <h2 class="detail-card-head">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          </svg>
+          <span>{{ t.licence_section }}</span>
+        </h2>
         <dl class="detail-list">
-          <div>
-            <dt>Form 20 Licence</dt>
+          <div class="detail-item">
+            <dt>{{ t.form20 }}</dt>
             <dd>{{ store.form20_number }}</dd>
           </div>
-          <div>
-            <dt>Form 21 Licence</dt>
+          <div class="detail-item">
+            <dt>{{ t.form21 }}</dt>
             <dd>{{ store.form21_number }}</dd>
           </div>
-          <div>
-            <dt>Licence Holder</dt>
-            <dd>{{ store.licence_holder }}</dd>
+          <div class="detail-item">
+            <dt>{{ t.licence_holder }}</dt>
+            <dd>{{ display_holder }}</dd>
           </div>
-          <div>
-            <dt>Licence Holder Address</dt>
-            <dd>{{ store.licence_holder_address or store.premises_address }}</dd>
+          <div class="detail-item">
+            <dt>{{ t.licence_holder_address }}</dt>
+            <dd>{{ display_holder_addr }}</dd>
           </div>
-          <div>
-            <dt>Premises Address</dt>
-            <dd>{{ store.premises_address }}</dd>
+          <div class="detail-item">
+            <dt>{{ t.premises_address }}</dt>
+            <dd>
+              {{ display_premises_addr }}
+              {% if store.map_url %}
+                <div><a href="{{ store.map_url }}" target="_blank" rel="noopener noreferrer">{{ t.view_on_map }} &rarr;</a></div>
+              {% endif %}
+            </dd>
           </div>
-          <div>
-            <dt>Phone</dt>
+          <div class="detail-item">
+            <dt>{{ t.phone }}</dt>
             <dd><a href="tel:{{ store.phone | replace(' ', '') }}">{{ store.phone }}</a></dd>
           </div>
         </dl>
       </div>
 
       <div class="detail-card pharmacist-card">
-        <h2>Registered Pharmacist</h2>
+        <h2 class="detail-card-head">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+            <circle cx="12" cy="7" r="4"/>
+          </svg>
+          <span>{{ t.pharmacist_section }}</span>
+        </h2>
         <div class="pharmacist-row">
           {% if store.pharmacist_photo %}
           <img
             src="/media/{{ store.pharmacist_photo }}?v={{ store.updated_at | urlencode }}"
-            alt="Photo of pharmacist {{ store.pharmacist_name }}"
+            alt="{{ display_pharmacist }}"
             class="pharmacist-photo"
-            width="88"
-            height="88"
+            width="84"
+            height="84"
           >
           {% else %}
           <div class="pharmacist-avatar" aria-hidden="true">Rx</div>
           {% endif %}
-          <div class="pharmacist-meta">
-            <p class="pharmacist-name">{{ store.pharmacist_name }}</p>
-            <p class="pharmacist-reg">Reg. No.: <strong>{{ store.pharmacist_reg_no }}</strong></p>
+          <div>
+            <p class="pharmacist-name">{{ display_pharmacist }}</p>
+            <p class="pharmacist-reg">{{ t.pharmacy_council }}</p>
+            <span class="reg-pill">{{ t.reg_no }}: {{ store.pharmacist_reg_no }}</span>
           </div>
         </div>
       </div>
@@ -71,44 +119,55 @@
 
 <main class="container main-content">
   <section class="stock-banner" aria-live="polite">
-    {% if last_upload %}
-      <p>
-        <strong>Stock as of {{ last_upload.uploaded_at | ist_date }}.</strong>
-        Please call <a href="tel:{{ store.phone | replace(' ', '') }}">{{ store.phone }}</a> to confirm availability.
-      </p>
-    {% else %}
-      <p>
-        <strong>Stock list not uploaded yet.</strong>
-        Please call <a href="tel:{{ store.phone | replace(' ', '') }}">{{ store.phone }}</a> to confirm availability.
-      </p>
-    {% endif %}
-    <p class="muted disclosure-note">
-      Retail medical store disclosure only: no online ordering or pricing is shown. Please inquire at the counter or call for MRP/billing details.
-    </p>
+    <svg class="icon icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <circle cx="12" cy="12" r="10"/>
+      <polyline points="12 6 12 12 16 14"/>
+    </svg>
+    <div class="stock-banner-body">
+      {% if last_upload %}
+        <p>
+          <strong>{{ t.stock_as_of }} {{ last_upload.uploaded_at | ist_date }}.</strong>
+          {{ t.call_to_confirm_prefix }} <a href="tel:{{ store.phone | replace(' ', '') }}">{{ store.phone }}</a> {{ t.call_to_confirm_suffix }}
+        </p>
+      {% else %}
+        <p>
+          <strong>{{ t.stock_not_uploaded }}</strong>
+          {{ t.call_to_confirm_prefix }} <a href="tel:{{ store.phone | replace(' ', '') }}">{{ store.phone }}</a> {{ t.call_to_confirm_suffix }}
+        </p>
+      {% endif %}
+      <p class="disclosure-note">{{ t.disclosure_note }}</p>
+    </div>
   </section>
 
-  <section class="search-section" aria-label="Search medicines">
+  <section class="search-card" aria-label="Search medicines">
     <form method="get" action="/" class="search-form">
       <div class="search-row">
-        <label for="search-q" class="sr-only">Search by brand, generic name, or manufacturer</label>
-        <input
-          id="search-q"
-          type="search"
-          name="q"
-          value="{{ q }}"
-          placeholder="Search brand, generic salt, or company..."
-          autocomplete="off"
-        >
+        <div class="search-input-wrap">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <label for="search-q" class="sr-only">{{ t.search_placeholder }}</label>
+          <input
+            id="search-q"
+            type="search"
+            name="q"
+            value="{{ q }}"
+            placeholder="{{ t.search_placeholder }}"
+            autocomplete="off"
+          >
+        </div>
         <input type="hidden" name="status" value="{{ status }}">
-        <button type="submit" class="btn btn-primary">Search</button>
+        <input type="hidden" name="lang" value="{{ lang }}">
+        <button type="submit" class="btn btn-primary">{{ t.search_btn }}</button>
       </div>
 
       <div class="filter-pills" role="group" aria-label="Filter by availability">
-        <a href="/?q={{ q | urlencode }}&status=all" class="pill {% if status == 'all' %}active{% endif %}">All</a>
-        <a href="/?q={{ q | urlencode }}&status=in" class="pill {% if status == 'in' %}active{% endif %}">In stock</a>
-        <a href="/?q={{ q | urlencode }}&status=out" class="pill {% if status == 'out' %}active{% endif %}">Out of stock</a>
+        <a href="/?q={{ q | urlencode }}&status=all&lang={{ lang }}" class="pill {% if status == 'all' %}active{% endif %}">{{ t.filter_all }}</a>
+        <a href="/?q={{ q | urlencode }}&status=in&lang={{ lang }}" class="pill {% if status == 'in' %}active{% endif %}">{{ t.filter_in }}</a>
+        <a href="/?q={{ q | urlencode }}&status=out&lang={{ lang }}" class="pill {% if status == 'out' %}active{% endif %}">{{ t.filter_out }}</a>
         {% if q or status != 'all' %}
-          <a href="/" class="pill pill-clear">Reset</a>
+          <a href="/?lang={{ lang }}" class="pill pill-clear">{{ t.filter_reset }}</a>
         {% endif %}
       </div>
     </form>
@@ -116,7 +175,11 @@
 
   <section aria-label="Medicine stock list">
     <div class="results-meta">
-      <p>{{ total }} medicine{% if total != 1 %}s{% endif %} found{% if q %} for &ldquo;{{ q }}&rdquo;{% endif %}</p>
+      <p>
+        <strong>{{ total }}</strong>
+        {% if total == 1 %}{{ t.medicine_singular }}{% else %}{{ t.medicine_plural }}{% endif %}
+        {{ t.found }}{% if q %} {{ t.for_query }} &ldquo;{{ q }}&rdquo;{% endif %}
+      </p>
     </div>
 
     {% if medicines %}
@@ -127,9 +190,9 @@
           <div class="med-card-top">
             <h3 class="med-brand">{{ med.brand_name }}</h3>
             {% if med.is_in_stock %}
-              <span class="badge badge-in">In stock</span>
+              <span class="badge badge-in">{{ t.in_stock }}</span>
             {% else %}
-              <span class="badge badge-out">Out of stock</span>
+              <span class="badge badge-out">{{ t.out_of_stock }}</span>
             {% endif %}
           </div>
           {% if med.generic_name %}
@@ -137,6 +200,9 @@
           {% endif %}
           {% if med.manufacturer %}
             <p class="med-mfg">{{ med.manufacturer }}</p>
+          {% endif %}
+          {% if med.selling_price %}
+            <p class="med-price"><strong>{{ t.col_price }}: {{ med.selling_price }}</strong></p>
           {% endif %}
         </article>
         {% endfor %}
@@ -147,10 +213,11 @@
         <table class="stock-table">
           <thead>
             <tr>
-              <th scope="col">Brand Name</th>
-              <th scope="col">Generic Name</th>
-              <th scope="col">Manufacturer</th>
-              <th scope="col">Availability</th>
+              <th scope="col">{{ t.col_brand }}</th>
+              <th scope="col">{{ t.col_generic }}</th>
+              <th scope="col">{{ t.col_manufacturer }}</th>
+              <th scope="col">{{ t.col_price }}</th>
+              <th scope="col">{{ t.col_availability }}</th>
             </tr>
           </thead>
           <tbody>
@@ -159,11 +226,12 @@
               <td class="cell-brand">{{ med.brand_name }}</td>
               <td>{{ med.generic_name or '—' }}</td>
               <td>{{ med.manufacturer or '—' }}</td>
+              <td>{{ med.selling_price or '—' }}</td>
               <td>
                 {% if med.is_in_stock %}
-                  <span class="badge badge-in">In stock</span>
+                  <span class="badge badge-in">{{ t.in_stock }}</span>
                 {% else %}
-                  <span class="badge badge-out">Out of stock</span>
+                  <span class="badge badge-out">{{ t.out_of_stock }}</span>
                 {% endif %}
               </td>
             </tr>
@@ -175,32 +243,61 @@
       {% if total_pages > 1 %}
       <nav class="pagination" aria-label="Stock list pages">
         {% if page > 1 %}
-          <a class="btn btn-secondary" href="/?q={{ q | urlencode }}&status={{ status }}&page={{ page - 1 }}">Previous</a>
+          <a class="btn btn-secondary" href="/?q={{ q | urlencode }}&status={{ status }}&page={{ page - 1 }}&lang={{ lang }}">&larr; {{ t.prev_page }}</a>
         {% else %}
-          <span class="btn btn-disabled" aria-disabled="true">Previous</span>
+          <span class="btn btn-disabled" aria-disabled="true">&larr; {{ t.prev_page }}</span>
         {% endif %}
 
-        <span class="page-info">Page {{ page }} of {{ total_pages }}</span>
+        <span class="page-info">{{ t.page_word }} {{ page }} {{ t.of_word }} {{ total_pages }}</span>
 
         {% if page < total_pages %}
-          <a class="btn btn-secondary" href="/?q={{ q | urlencode }}&status={{ status }}&page={{ page + 1 }}">Next</a>
+          <a class="btn btn-secondary" href="/?q={{ q | urlencode }}&status={{ status }}&page={{ page + 1 }}&lang={{ lang }}">{{ t.next_page }} &rarr;</a>
         {% else %}
-          <span class="btn btn-disabled" aria-disabled="true">Next</span>
+          <span class="btn btn-disabled" aria-disabled="true">{{ t.next_page }} &rarr;</span>
         {% endif %}
       </nav>
       {% endif %}
     {% else %}
       <div class="empty-state">
-        <p>No medicines matched your search.</p>
-        <p class="muted">Please call <a href="tel:{{ store.phone | replace(' ', '') }}">{{ store.phone }}</a> to check availability at the counter.</p>
+        <p><strong>{{ t.empty_title }}</strong></p>
+        <p class="muted">{{ t.empty_sub_prefix }} <a href="tel:{{ store.phone | replace(' ', '') }}">{{ store.phone }}</a> {{ t.empty_sub_suffix }}</p>
       </div>
     {% endif %}
   </section>
 </main>
 
 <footer class="site-footer">
-  <div class="container footer-inner">
-    <p>{{ store.pharmacy_name }} · Form 20: {{ store.form20_number }} · Form 21: {{ store.form21_number }}</p>
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <p class="footer-heading">{{ display_pharmacy_name }}</p>
+        <p class="footer-meta">{{ display_premises_addr }}</p>
+        <p class="footer-meta">{{ t.form20 }}: {{ store.form20_number }}</p>
+        <p class="footer-meta">{{ t.form21 }}: {{ store.form21_number }}</p>
+      </div>
+
+      <div class="footer-col">
+        <p class="footer-heading">{{ t.footer_quick_links }}</p>
+        <ul class="footer-links">
+          <li><a href="#store-details">{{ t.footer_link_licences }}</a></li>
+          <li><a href="#search-q">{{ t.footer_link_search }}</a></li>
+          <li><a href="tel:{{ store.phone | replace(' ', '') }}">{{ t.call_btn }} {{ store.phone }}</a></li>
+          {% if store.map_url %}
+          <li><a href="{{ store.map_url }}" target="_blank" rel="noopener noreferrer">{{ t.view_on_map }}</a></li>
+          {% endif %}
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <p class="footer-heading">{{ t.footer_fsda_heading }}</p>
+        <p class="footer-meta">{{ t.footer_fsda_disclosure }}</p>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <p>&copy; 2026 {{ display_pharmacy_name }}</p>
+      <p class="footer-credit">Nayan Srivastava</p>
+    </div>
   </div>
 </footer>
 {% endblock %}

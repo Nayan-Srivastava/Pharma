@@ -15,6 +15,12 @@
 </header>
 
 <main class="container main-content">
+  <div class="stepper" aria-label="Upload steps">
+    <div class="step done">1. Upload File</div>
+    <div class="step done">2. Match Columns</div>
+    <div class="step active">3. Preview &amp; Publish</div>
+  </div>
+
   {% if error %}
     <div class="alert alert-danger" role="alert">{{ error }}</div>
   {% endif %}
@@ -90,6 +96,7 @@
         </div>
         {% if item.generic_name %}<p class="med-generic">{{ item.generic_name }}</p>{% endif %}
         {% if item.manufacturer %}<p class="med-mfg">{{ item.manufacturer }}</p>{% endif %}
+        {% if item.selling_price %}<p class="med-mfg">Price: {{ item.selling_price }}</p>{% endif %}
         <p class="change-note">{{ item.change }}</p>
       </article>
       {% endfor %}
@@ -102,6 +109,7 @@
             <th>Brand Name</th>
             <th>Generic Name</th>
             <th>Manufacturer</th>
+            <th>Price</th>
             <th>New Status</th>
             <th>Change</th>
           </tr>
@@ -112,6 +120,7 @@
             <td class="cell-brand">{{ item.brand_name }}</td>
             <td>{{ item.generic_name or '—' }}</td>
             <td>{{ item.manufacturer or '—' }}</td>
+            <td>{{ item.selling_price or '—' }}</td>
             <td>
               {% if item.is_in_stock %}
                 <span class="badge badge-in">In stock</span>

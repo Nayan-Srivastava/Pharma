@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
+from app.i18n import get_translations
 from app.repository import get_last_upload, get_store_info, search_medicines
 from app.web import templates
 
@@ -18,10 +20,15 @@ def public_home(
     q: str = Query(default="", max_length=120),
     status: str = Query(default="all"),
     page: int = Query(default=1, ge=1),
+    lang: Optional[str] = Query(default=None),
 ):
     settings = request.app.state.settings
     if status not in ("all", "in", "out"):
         status = "all"
+
+    active_lang = lang if lang in ("en", "hi") else request.cookies.get("pharma_lang", "en")
+    if active_lang not in ("en", "hi"):
+        active_lang = "en"
 
     store = get_store_info(settings.db_path)
     last_upload = get_last_upload(settings.db_path)
@@ -43,7 +50,7 @@ def public_home(
             per_page=settings.items_per_page,
         )
 
-    return templates.TemplateResponse(
+    resp = templates.TemplateResponse(
         request,
         "public/index.html",
         {
@@ -55,8 +62,19 @@ def public_home(
             "status": status,
             "page": page,
             "total_pages": total_pages,
+            "lang": active_lang,
+            "t": get_translations(active_lang),
         },
     )
+    if lang in ("en", "hi"):
+        resp.set_cookie(
+            key="pharma_lang",
+            value=active_lang,
+            max_age=60 * 60 * 24 * 30,
+            samesite="lax",
+            secure=settings.https_only,
+        )
+    return resp
 
 
 @router.get("/media/{filename}")

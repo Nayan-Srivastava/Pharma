@@ -18,7 +18,7 @@ MAX_STOCK_ROWS = 50_000
 PREVIEW_TTL_HOURS = 2
 
 SENSITIVE_COLUMN_PATTERNS = re.compile(
-    r"(purchase|cost|buy|margin|profit|markup|supplier|vendor|distributor|wholesaler|stockist|pts|ptr|mrp|rate|price|amount|discount|gst|tax)",
+    r"(purchase|cost|buy|margin|profit|markup|supplier|vendor|distributor|wholesaler|stockist|pts|ptr|discount|gst|tax)",
     re.IGNORECASE,
 )
 
@@ -183,7 +183,22 @@ def suggest_column_mapping(headers: list[str]) -> dict[str, str]:
         "generic_col": find_match(("generic name", "generic", "composition", "salt", "molecule")),
         "manufacturer_col": find_match(("manufacturer", "company", "mfg", "mfr", "make")),
         "quantity_col": find_match(("quantity", "qty", "stock", "closing stock", "balance", "avail", "status")),
+        "price_col": find_match(("selling price", "mrp", "ptc", "retail price", "sale price", "price")),
     }
+
+
+def format_selling_price(raw_value: Any) -> str:
+    text = collapse_ws(raw_value)
+    if not text:
+        return ""
+    cleaned = text.replace("₹", "").replace("Rs.", "").replace("Rs", "").replace(",", "").strip()
+    try:
+        num = float(cleaned)
+        if num <= 0:
+            return ""
+        return f"₹{num:.2f}"
+    except ValueError:
+        return text[:32]
 
 
 def is_sensitive_header(header: str) -> bool:
@@ -214,8 +229,9 @@ def build_sanitized_preview(
     generic_col: str,
     manufacturer_col: str,
     quantity_col: str,
+    price_col: str = "",
 ) -> PreviewResult:
-    """Extract ONLY brand, generic, manufacturer, and boolean in_stock; compute diff and store preview."""
+    """Extract ONLY brand, generic, manufacturer, selling price, and boolean in_stock; compute diff and store preview."""
     if not brand_col or not quantity_col:
         raise StockImportError("Brand Name and Quantity/Stock columns are required.")
 
@@ -229,6 +245,7 @@ def build_sanitized_preview(
             continue
         generic = collapse_ws(row.get(generic_col, "")) if generic_col else ""
         manufacturer = collapse_ws(row.get(manufacturer_col, "")) if manufacturer_col else ""
+        selling_price = format_selling_price(row.get(price_col, "")) if price_col else ""
         try:
             in_stock = parse_is_in_stock(row.get(quantity_col))
         except StockImportError as exc:
@@ -239,6 +256,8 @@ def build_sanitized_preview(
             # If any batch/row is in stock, mark the medicine in stock
             if in_stock:
                 uploaded_map[key]["is_in_stock"] = True
+            if selling_price and not uploaded_map[key].get("selling_price"):
+                uploaded_map[key]["selling_price"] = selling_price
         else:
             uploaded_map[key] = {
                 "brand_name": brand,
@@ -246,6 +265,7 @@ def build_sanitized_preview(
                 "manufacturer": manufacturer,
                 "norm_key": key,
                 "is_in_stock": in_stock,
+                "selling_price": selling_price,
             }
 
     if not uploaded_map:
@@ -391,13 +411,14 @@ def publish_preview(db_path: Path, token: str) -> dict[str, Any]:
 
             conn.execute(
                 """
-                INSERT INTO medicines (brand_name, generic_name, manufacturer, norm_key, is_in_stock, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO medicines (brand_name, generic_name, manufacturer, norm_key, is_in_stock, selling_price, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(norm_key) DO UPDATE SET
                     brand_name = excluded.brand_name,
                     generic_name = excluded.generic_name,
                     manufacturer = excluded.manufacturer,
                     is_in_stock = excluded.is_in_stock,
+                    selling_price = excluded.selling_price,
                     updated_at = excluded.updated_at
                 """,
                 (
@@ -406,6 +427,7 @@ def publish_preview(db_path: Path, token: str) -> dict[str, Any]:
                     item["manufacturer"],
                     item["norm_key"],
                     is_in,
+                    item.get("selling_price", ""),
                     now,
                 ),
             )

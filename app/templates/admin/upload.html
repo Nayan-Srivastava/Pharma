@@ -15,6 +15,12 @@
 </header>
 
 <main class="container main-content">
+  <div class="stepper" aria-label="Upload steps">
+    <div class="step active">1. Upload File</div>
+    <div class="step">2. Match Columns</div>
+    <div class="step">3. Preview &amp; Publish</div>
+  </div>
+
   {% if error %}
     <div class="alert alert-danger" role="alert">{{ error }}</div>
   {% endif %}
@@ -49,6 +55,7 @@
           <li>Generic Name: <code>{{ saved_mapping.generic_col or '(none)' }}</code></li>
           <li>Manufacturer: <code>{{ saved_mapping.manufacturer_col or '(none)' }}</code></li>
           <li>Quantity / Stock: <code>{{ saved_mapping.quantity_col }}</code></li>
+          <li>Selling Price / MRP: <code>{{ saved_mapping.price_col or '(none)' }}</code></li>
         </ul>
         <label class="checkbox-label">
           <input type="checkbox" name="remap" value="1">
@@ -57,7 +64,7 @@
       </div>
       {% endif %}
 
-      <button type="submit" class="btn btn-primary">Continue to Preview</button>
+      <button type="submit" class="btn btn-primary">Continue to Preview &rarr;</button>
     </form>
   </section>
 </main>

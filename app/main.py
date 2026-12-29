@@ -48,6 +48,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
         if request.url.path.startswith("/admin"):
             response.headers["Cache-Control"] = "no-store"
+            if request.url.path == "/admin/store":
+                response.headers["Content-Security-Policy"] = (
+                    "default-src 'self'; "
+                    "img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com; "
+                    "style-src 'self' 'unsafe-inline' https://unpkg.com; "
+                    "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+                    "connect-src 'self' https://nominatim.openstreetmap.org; "
+                    "base-uri 'self'; "
+                    "form-action 'self'; "
+                    "frame-ancestors 'self'"
+                )
         return response
 
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
