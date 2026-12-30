@@ -26,7 +26,6 @@ Mobile-first, server-rendered web portal for a retail medical store in Uttar Pra
 │   ├── backup_db.py           # Hot SQLite backup with retention pruning
 │   └── set_admin_password.py  # CLI admin password setter
 ├── deploy/                    # Caddyfile (HTTPS) & systemd service unit
-├── .github/workflows/ci.yml   # GitHub Actions CI (Python 3.12 & 3.13 + pytest)
 ├── .env.example               # Environment configuration template
 ├── sample_stock.csv           # Sample weekly stock CSV
 └── tests/test_app.py          # End-to-end & security test suite
