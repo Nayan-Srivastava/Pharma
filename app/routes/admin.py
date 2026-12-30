@@ -427,6 +427,8 @@ async def edit_store_submit(
     pharmacist_name_hi: str = Form(default=""),
     pharmacist_reg_no: str = Form(...),
     phone: str = Form(...),
+    store_timing: str = Form(default=""),
+    store_timing_hi: str = Form(default=""),
     map_url: str = Form(default=""),
     remove_photo: str = Form(default=""),
     pharmacist_photo: Optional[UploadFile] = File(default=None),
@@ -476,6 +478,8 @@ async def edit_store_submit(
         pharmacist_name_hi=pharmacist_name_hi,
         pharmacist_reg_no=pharmacist_reg_no,
         phone=phone,
+        store_timing=store_timing,
+        store_timing_hi=store_timing_hi,
         map_url=clean_map_url,
         pharmacist_photo=photo_filename,
     )

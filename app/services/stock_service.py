@@ -474,6 +474,20 @@ def get_last_upload(db_path: Path) -> Optional[dict[str, Any]]:
         return dict(row) if row else None
 
 
+def get_upload_history(db_path: Path, limit: int = 12) -> list[dict[str, Any]]:
+    with db_session(db_path) as conn:
+        rows = conn.execute(
+            """
+            SELECT id, uploaded_at, total_rows, in_stock_count, out_of_stock_count
+            FROM stock_uploads
+            ORDER BY id DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
 def get_stock_age_days(last_upload: Optional[dict[str, Any]]) -> Optional[int]:
     if not last_upload or not last_upload.get("uploaded_at"):
         return None

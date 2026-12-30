@@ -141,6 +141,7 @@ def test_edit_store_details_and_pharmacist_photo(app_env):
             "pharmacist_name": "Priya Verma",
             "pharmacist_reg_no": "UPPC-98765",
             "phone": "+91-9876500001",
+            "store_timing": "Mon-Sat: 8:30 AM - 9:30 PM",
             "map_url": "https://maps.google.com/?q=26.8467,80.9462",
         },
         files={"pharmacist_photo": ("photo.png", img_buf.getvalue(), "image/png")},
@@ -158,6 +159,7 @@ def test_edit_store_details_and_pharmacist_photo(app_env):
     assert "Priya Verma" in pub.text
     assert "UPPC-98765" in pub.text
     assert "/media/pharmacist.jpg" in pub.text
+    assert "Mon-Sat: 8:30 AM - 9:30 PM" in pub.text
     assert "https://maps.google.com/?q=26.8467,80.9462" in pub.text
 
     qr_page = client.get("/admin/qr")
@@ -252,6 +254,12 @@ def test_csv_upload_column_mapping_privacy_preview_and_publish(app_env):
     assert "21.50" not in public_res.text
     assert "Lucknow Distributors" not in public_res.text
     assert "777" not in public_res.text
+
+    # Public upload history page shows the published upload
+    hist_res = client.get("/history")
+    assert hist_res.status_code == 200
+    assert "Weekly Stock Upload History" in hist_res.text
+    assert "8" in hist_res.text
 
     # Verify SQLite never stored purchase price, margin, or supplier
     raw_db = sqlite3.connect(settings.db_path)

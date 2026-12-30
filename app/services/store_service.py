@@ -115,6 +115,8 @@ def update_store_info(
     pharmacist_name_hi: str = "",
     pharmacist_reg_no: str,
     phone: str,
+    store_timing: str = "",
+    store_timing_hi: str = "",
     map_url: str = "",
     pharmacist_photo: Optional[str] = None,
 ) -> None:
@@ -124,6 +126,7 @@ def update_store_info(
     resolved_holder_addr_hi = licence_holder_address_hi.strip() or transliterate_to_hindi(licence_holder_address)
     resolved_premises_hi = premises_address_hi.strip() or transliterate_to_hindi(premises_address)
     resolved_pharmacist_hi = pharmacist_name_hi.strip() or transliterate_to_hindi(pharmacist_name)
+    resolved_timing_hi = store_timing_hi.strip() or transliterate_to_hindi(store_timing)
 
     with db_session(db_path) as conn:
         if pharmacist_photo is not None:
@@ -135,7 +138,8 @@ def update_store_info(
                     licence_holder_address = ?, licence_holder_address_hi = ?,
                     premises_address = ?, premises_address_hi = ?,
                     pharmacist_name = ?, pharmacist_name_hi = ?,
-                    pharmacist_reg_no = ?, pharmacist_photo = ?, phone = ?, map_url = ?, updated_at = ?
+                    pharmacist_reg_no = ?, pharmacist_photo = ?, phone = ?,
+                    store_timing = ?, store_timing_hi = ?, map_url = ?, updated_at = ?
                 WHERE id = 1
                 """,
                 (
@@ -154,6 +158,8 @@ def update_store_info(
                     pharmacist_reg_no.strip(),
                     pharmacist_photo,
                     phone.strip(),
+                    store_timing.strip()[:200],
+                    resolved_timing_hi[:200],
                     map_url.strip(),
                     utc_now_iso(),
                 ),
@@ -167,7 +173,8 @@ def update_store_info(
                     licence_holder_address = ?, licence_holder_address_hi = ?,
                     premises_address = ?, premises_address_hi = ?,
                     pharmacist_name = ?, pharmacist_name_hi = ?,
-                    pharmacist_reg_no = ?, phone = ?, map_url = ?, updated_at = ?
+                    pharmacist_reg_no = ?, phone = ?,
+                    store_timing = ?, store_timing_hi = ?, map_url = ?, updated_at = ?
                 WHERE id = 1
                 """,
                 (
@@ -185,6 +192,8 @@ def update_store_info(
                     resolved_pharmacist_hi,
                     pharmacist_reg_no.strip(),
                     phone.strip(),
+                    store_timing.strip()[:200],
+                    resolved_timing_hi[:200],
                     map_url.strip(),
                     utc_now_iso(),
                 ),

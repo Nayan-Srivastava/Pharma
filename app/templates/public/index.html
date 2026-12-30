@@ -4,6 +4,7 @@
 {% set display_holder_addr = (store.licence_holder_address_hi if lang == 'hi' and store.licence_holder_address_hi else (store.licence_holder_address or store.premises_address)) %}
 {% set display_premises_addr = (store.premises_address_hi if lang == 'hi' and store.premises_address_hi else store.premises_address) %}
 {% set display_pharmacist = (store.pharmacist_name_hi if lang == 'hi' and store.pharmacist_name_hi else store.pharmacist_name) %}
+{% set display_timing = (store.store_timing_hi if lang == 'hi' and store.store_timing_hi else store.store_timing) %}
 {% block title %}{{ display_pharmacy_name }} — {{ t.col_availability }}{% endblock %}
 
 {% block body %}
@@ -79,6 +80,12 @@
               {% endif %}
             </dd>
           </div>
+          {% if display_timing %}
+          <div class="detail-item">
+            <dt>{{ t.store_timing }}</dt>
+            <dd>{{ display_timing }}</dd>
+          </div>
+          {% endif %}
           <div class="detail-item">
             <dt>{{ t.phone }}</dt>
             <dd><a href="tel:{{ store.phone | replace(' ', '') }}">{{ store.phone }}</a></dd>
@@ -271,6 +278,7 @@
         <ul class="footer-links">
           <li><a href="#store-details">{{ t.footer_link_licences }}</a></li>
           <li><a href="#search-q">{{ t.footer_link_search }}</a></li>
+          <li><a href="/history?lang={{ lang }}">{{ t.footer_link_history }}</a></li>
           <li><a href="tel:{{ store.phone | replace(' ', '') }}">{{ t.call_btn }} {{ store.phone }}</a></li>
           {% if store.map_url %}
           <li><a href="{{ store.map_url }}" target="_blank" rel="noopener noreferrer">{{ t.view_on_map }}</a></li>

@@ -141,7 +141,8 @@
       ["licence_holder", "licence_holder_hi"],
       ["licence_holder_address", "licence_holder_address_hi"],
       ["premises_address", "premises_address_hi"],
-      ["pharmacist_name", "pharmacist_name_hi"]
+      ["pharmacist_name", "pharmacist_name_hi"],
+      ["store_timing", "store_timing_hi"]
     ];
 
     pairs.forEach(function (pair) {

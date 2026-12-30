@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 from app.core.security import SlidingWindowRateLimiter
 from app.services.i18n_service import get_translations
-from app.services.stock_service import get_last_upload, search_medicines
+from app.services.stock_service import get_last_upload, get_upload_history, search_medicines
 from app.services.store_service import get_store_info
 from app.web import apply_lang_cookie, get_client_ip, resolve_lang, templates
 
@@ -56,6 +56,30 @@ def public_home(
             "status": status,
             "page": page,
             "total_pages": total_pages,
+            "lang": active_lang,
+            "t": get_translations(active_lang),
+        },
+    )
+    return apply_lang_cookie(resp, settings, lang)
+
+
+@router.get("/history", response_class=HTMLResponse)
+def public_history(request: Request, lang: Optional[str] = Query(default=None)):
+    """Render the public weekly stock upload history page."""
+    if not public_search_limiter.allow(get_client_ip(request)):
+        raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment and try again.")
+
+    settings = request.app.state.settings
+    active_lang = resolve_lang(request, lang)
+    store = get_store_info(settings.db_path)
+    uploads = get_upload_history(settings.db_path, limit=12)
+
+    resp = templates.TemplateResponse(
+        request,
+        "public/history.html",
+        {
+            "store": store,
+            "uploads": uploads,
             "lang": active_lang,
             "t": get_translations(active_lang),
         },

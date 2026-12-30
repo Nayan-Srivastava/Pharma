@@ -94,6 +94,17 @@
         <input id="phone" name="phone" type="tel" required value="{{ store.phone }}">
       </div>
 
+      <div class="field-row">
+        <div class="field">
+          <label for="store_timing">Store Timing (optional)</label>
+          <input id="store_timing" name="store_timing" type="text" placeholder="Mon–Sun: 9:00 AM – 10:00 PM" value="{{ store.store_timing }}">
+        </div>
+        <div class="field">
+          <label for="store_timing_hi">Store Timing (Hindi / हिंदी)</label>
+          <input id="store_timing_hi" name="store_timing_hi" type="text" placeholder="सोम–रवि: सुबह 9:00 – रात 10:00 बजे" value="{{ store.store_timing_hi }}">
+        </div>
+      </div>
+
       <div class="field">
         <label for="map_url">Store Map Location (optional)</label>
         <div class="input-with-btn">

@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% set display_pharmacy_name = (store.pharmacy_name_hi if lang == 'hi' and store.pharmacy_name_hi else store.pharmacy_name) %}
+{% set display_premises_addr = (store.premises_address_hi if lang == 'hi' and store.premises_address_hi else store.premises_address) %}
+{% block title %}{{ t.history_title }} — {{ display_pharmacy_name }}{% endblock %}
+
+{% block body %}
+<header class="site-header" id="store-details">
+  <div class="container">
+    <div class="header-top">
+      <div class="brand-lockup">
+        <div class="rx-mark" aria-hidden="true">Rx</div>
+        <div>
+          <p class="eyebrow">{{ t.page_subtitle }}</p>
+          <h1 class="store-title">{{ display_pharmacy_name }}</h1>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <a href="/history?lang=en" class="lang-btn {% if lang == 'en' %}active{% endif %}">English</a>
+          <a href="/history?lang=hi" class="lang-btn {% if lang == 'hi' %}active{% endif %}">हिंदी</a>
+        </div>
+        <a class="btn btn-secondary btn-sm" href="/?lang={{ lang }}">&larr; {{ t.back_to_store }}</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container main-content">
+  <section class="card">
+    <h2>{{ t.history_title }}</h2>
+    <p class="muted">{{ t.history_subtitle }}</p>
+
+    {% if uploads %}
+      <div class="stock-cards">
+        {% for up in uploads %}
+        <article class="med-card">
+          <div class="med-card-top">
+            <h3 class="med-brand">{{ up.uploaded_at | ist_datetime }}</h3>
+            <span class="badge badge-in">{{ t.history_in }}: {{ up.in_stock_count }}</span>
+          </div>
+          <p class="med-mfg">{{ t.history_total }}: {{ up.total_rows }} · {{ t.history_out }}: {{ up.out_of_stock_count }}</p>
+        </article>
+        {% endfor %}
+      </div>
+
+      <div class="stock-table-wrap">
+        <table class="stock-table">
+          <thead>
+            <tr>
+              <th scope="col">{{ t.history_date }}</th>
+              <th scope="col">{{ t.history_total }}</th>
+              <th scope="col">{{ t.history_in }}</th>
+              <th scope="col">{{ t.history_out }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for up in uploads %}
+            <tr>
+              <td class="cell-brand">{{ up.uploaded_at | ist_datetime }}</td>
+              <td>{{ up.total_rows }}</td>
+              <td><span class="badge badge-in">{{ up.in_stock_count }}</span></td>
+              <td><span class="badge badge-out">{{ up.out_of_stock_count }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <p><strong>{{ t.history_empty }}</strong></p>
+      </div>
+    {% endif %}
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <p class="footer-heading">{{ display_pharmacy_name }}</p>
+        <p class="footer-meta">{{ display_premises_addr }}</p>
+        <p class="footer-meta">{{ t.form20 }}: {{ store.form20_number }}</p>
+        <p class="footer-meta">{{ t.form21 }}: {{ store.form21_number }}</p>
+      </div>
+
+      <div class="footer-col">
+        <p class="footer-heading">{{ t.footer_quick_links }}</p>
+        <ul class="footer-links">
+          <li><a href="/?lang={{ lang }}">{{ t.back_to_store }}</a></li>
+          <li><a href="tel:{{ store.phone | replace(' ', '') }}">{{ t.call_btn }} {{ store.phone }}</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <p class="footer-heading">{{ t.footer_fsda_heading }}</p>
+        <p class="footer-meta">{{ t.footer_fsda_disclosure }}</p>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <p>&copy; 2026 {{ display_pharmacy_name }}</p>
+      <p class="footer-credit">Nayan Srivastava</p>
+    </div>
+  </div>
+</footer>
+{% endblock %}

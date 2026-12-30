@@ -84,6 +84,8 @@ def init_db(settings: Settings) -> None:
                 pharmacist_reg_no TEXT NOT NULL,
                 pharmacist_photo TEXT NOT NULL DEFAULT '',
                 phone TEXT NOT NULL,
+                store_timing TEXT NOT NULL DEFAULT '',
+                store_timing_hi TEXT NOT NULL DEFAULT '',
                 map_url TEXT NOT NULL DEFAULT '',
                 updated_at TEXT NOT NULL
             );
@@ -163,6 +165,8 @@ def init_db(settings: Settings) -> None:
             "licence_holder_address_hi",
             "premises_address_hi",
             "pharmacist_name_hi",
+            "store_timing",
+            "store_timing_hi",
             "map_url",
         ):
             if col_name not in store_cols:
@@ -177,8 +181,8 @@ def init_db(settings: Settings) -> None:
                     id, pharmacy_name, pharmacy_name_hi, form20_number, form21_number,
                     licence_holder, licence_holder_hi, licence_holder_address, licence_holder_address_hi,
                     premises_address, premises_address_hi, pharmacist_name, pharmacist_name_hi,
-                    pharmacist_reg_no, pharmacist_photo, phone, updated_at
-                ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    pharmacist_reg_no, pharmacist_photo, phone, store_timing, store_timing_hi, updated_at
+                ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     "Gomti Nagar Medical Store",
@@ -196,6 +200,8 @@ def init_db(settings: Settings) -> None:
                     "UPPC-78452",
                     default_photo,
                     "+91-9839012345",
+                    "Mon–Sun: 9:00 AM – 10:00 PM",
+                    "सोम–रवि: सुबह 9:00 – रात 10:00 बजे",
                     utc_now_iso(),
                 ),
             )
@@ -212,7 +218,9 @@ def init_db(settings: Settings) -> None:
                     pharmacist_name = CASE WHEN pharmacist_name = 'Registered Pharmacist Name' THEN 'Ankit Sharma' ELSE pharmacist_name END,
                     pharmacist_reg_no = CASE WHEN pharmacist_reg_no IN ('UPPC-XXXXXX', 'Enter UPPC registration number') THEN 'UPPC-78452' ELSE pharmacist_reg_no END,
                     pharmacist_photo = CASE WHEN pharmacist_photo = '' THEN ? ELSE pharmacist_photo END,
-                    phone = CASE WHEN phone = '+91-9876543210' THEN '+91-9839012345' ELSE phone END
+                    phone = CASE WHEN phone = '+91-9876543210' THEN '+91-9839012345' ELSE phone END,
+                    store_timing = CASE WHEN store_timing = '' THEN 'Mon–Sun: 9:00 AM – 10:00 PM' ELSE store_timing END,
+                    store_timing_hi = CASE WHEN store_timing_hi = '' THEN 'सोम–रवि: सुबह 9:00 – रात 10:00 बजे' ELSE store_timing_hi END
                 WHERE id = 1
                 """,
                 (default_photo,),
