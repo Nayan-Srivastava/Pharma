@@ -1,0 +1,34 @@
+<footer class="site-footer admin-footer no-print">
+  <div class="container">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <p class="footer-heading">{{ store.pharmacy_name if store is defined and store else t.admin_portal }}</p>
+        {% if store is defined and store %}
+          <p class="footer-meta">{{ t.form20 }}: {{ store.form20_number }} · {{ t.form21 }}: {{ store.form21_number }}</p>
+          <p class="footer-meta">{{ store.premises_address }}</p>
+        {% endif %}
+      </div>
+
+      <div class="footer-col">
+        <p class="footer-heading">{{ t.admin_quick_links }}</p>
+        <ul class="footer-links">
+          <li><a href="/admin">{{ t.admin_dashboard_link }}</a></li>
+          <li><a href="/admin/upload">{{ t.admin_upload_title }}</a></li>
+          <li><a href="/admin/store">{{ t.admin_store_title }}</a></li>
+          <li><a href="/admin/qr">{{ t.admin_qr_title }}</a></li>
+          <li><a href="/">{{ t.admin_view_public }}</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-col">
+        <p class="footer-heading">{{ t.admin_compliance_heading }}</p>
+        <p class="footer-meta">{{ t.admin_compliance_note }}</p>
+      </div>
+    </div>
+
+    <div class="footer-bottom">
+      <p>&copy; 2026 {{ store.pharmacy_name if store is defined and store else t.admin_portal }}</p>
+      <p class="footer-credit">Nayan Srivastava</p>
+    </div>
+  </div>
+</footer>

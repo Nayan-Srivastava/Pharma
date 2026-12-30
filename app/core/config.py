@@ -5,7 +5,10 @@ import secrets
 from dataclasses import dataclass
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+load_dotenv(BASE_DIR / ".env")
 
 
 def _load_or_create_secret(data_dir: Path) -> str:
@@ -29,6 +32,8 @@ def _load_or_create_secret(data_dir: Path) -> str:
 
 @dataclass(frozen=True)
 class Settings:
+    """Application configuration loaded from environment variables / .env."""
+
     data_dir: Path
     db_path: Path
     media_dir: Path
@@ -39,13 +44,15 @@ class Settings:
     admin_initial_password: str
     https_only: bool
     site_url: str
+    log_level: str = "INFO"
     items_per_page: int = 25
     stock_reminder_days: int = 6
     max_upload_bytes: int = 10 * 1024 * 1024  # 10 MB
-    max_photo_bytes: int = 5 * 1024 * 1024    # 5 MB raw upload (resized to <50KB)
+    max_photo_bytes: int = 5 * 1024 * 1024    # 5 MB raw upload
 
 
 def get_settings() -> Settings:
+    """Build immutable Settings from environment variables."""
     data_dir = Path(os.environ.get("PHARMA_DATA_DIR", str(BASE_DIR / "data")))
     db_path = Path(os.environ.get("PHARMA_DB_PATH", str(data_dir / "pharma.db")))
     media_dir = Path(os.environ.get("PHARMA_MEDIA_DIR", str(data_dir / "media")))
@@ -62,4 +69,5 @@ def get_settings() -> Settings:
         admin_initial_password=os.environ.get("PHARMA_ADMIN_PASSWORD", "").strip(),
         https_only=os.environ.get("PHARMA_HTTPS_ONLY", "false").lower() in ("1", "true", "yes"),
         site_url=os.environ.get("PHARMA_SITE_URL", "").strip().rstrip("/"),
+        log_level=os.environ.get("PHARMA_LOG_LEVEL", "INFO").strip().upper() or "INFO",
     )

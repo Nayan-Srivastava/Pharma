@@ -7,10 +7,10 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BASE_DIR))
 
-from app.auth import hash_password  # noqa: E402
-from app.config import get_settings  # noqa: E402
-from app.db import init_db  # noqa: E402
-from app.repository import update_admin_password  # noqa: E402
+from app.core.config import get_settings  # noqa: E402
+from app.core.database import init_db  # noqa: E402
+from app.core.security import hash_password  # noqa: E402
+from app.services.store_service import update_admin_password  # noqa: E402
 
 
 def main() -> None:

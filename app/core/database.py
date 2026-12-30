@@ -8,9 +8,13 @@ from typing import Iterator
 
 from PIL import Image, ImageDraw
 
-from app.auth import hash_password
-from app.config import Settings
-from app.i18n import transliterate_to_hindi
+from app.core.config import Settings
+from app.core.security import hash_password
+from app.services.i18n_service import transliterate_to_hindi
+
+
+def utc_now_iso() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
 def _ensure_default_pharmacist_photo(media_dir: Path) -> str:
@@ -20,21 +24,16 @@ def _ensure_default_pharmacist_photo(media_dir: Path) -> str:
     if not dest.exists():
         img = Image.new("RGB", (240, 240), color=(230, 244, 241))
         draw = ImageDraw.Draw(img)
-        # Clean pharmacist silhouette portrait
         draw.ellipse((78, 42, 162, 126), fill=(15, 118, 110))
         draw.pieslice((36, 134, 204, 280), start=180, end=360, fill=(15, 118, 110))
-        # Medical cross badge
         draw.rectangle((108, 168, 132, 212), fill=(255, 255, 255))
         draw.rectangle((98, 182, 142, 198), fill=(255, 255, 255))
         img.save(dest, format="JPEG", quality=85, optimize=True)
     return filename
 
 
-def utc_now_iso() -> str:
-    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
-
-
 def get_connection(db_path: Path) -> sqlite3.Connection:
+    """Open a SQLite connection configured with WAL mode and foreign keys."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(db_path), timeout=30.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
@@ -46,6 +45,7 @@ def get_connection(db_path: Path) -> sqlite3.Connection:
 
 @contextmanager
 def db_session(db_path: Path) -> Iterator[sqlite3.Connection]:
+    """Transactional SQLite context manager with automatic commit/rollback."""
     conn = get_connection(db_path)
     try:
         yield conn
@@ -58,6 +58,7 @@ def db_session(db_path: Path) -> Iterator[sqlite3.Connection]:
 
 
 def init_db(settings: Settings) -> None:
+    """Initialize SQLite schema, run idempotent migrations, and seed initial data."""
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     settings.media_dir.mkdir(parents=True, exist_ok=True)
     settings.backup_dir.mkdir(parents=True, exist_ok=True)
@@ -91,6 +92,7 @@ def init_db(settings: Settings) -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
+                role TEXT NOT NULL DEFAULT 'admin',
                 must_change_password INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT NOT NULL
             );
@@ -144,30 +146,16 @@ def init_db(settings: Settings) -> None:
             """
         )
 
-        # Ensure selling_price and price_col exist for existing databases
-        med_cols = {
-            row["name"]
-            for row in conn.execute("PRAGMA table_info(medicines)").fetchall()
-        }
+        # Idempotent column migrations for existing databases
+        med_cols = {row["name"] for row in conn.execute("PRAGMA table_info(medicines)").fetchall()}
         if "selling_price" not in med_cols:
-            conn.execute(
-                "ALTER TABLE medicines ADD COLUMN selling_price TEXT NOT NULL DEFAULT ''"
-            )
+            conn.execute("ALTER TABLE medicines ADD COLUMN selling_price TEXT NOT NULL DEFAULT ''")
 
-        map_cols = {
-            row["name"]
-            for row in conn.execute("PRAGMA table_info(column_mappings)").fetchall()
-        }
+        map_cols = {row["name"] for row in conn.execute("PRAGMA table_info(column_mappings)").fetchall()}
         if "price_col" not in map_cols:
-            conn.execute(
-                "ALTER TABLE column_mappings ADD COLUMN price_col TEXT NOT NULL DEFAULT ''"
-            )
+            conn.execute("ALTER TABLE column_mappings ADD COLUMN price_col TEXT NOT NULL DEFAULT ''")
 
-        # Ensure licence_holder_address and Hindi columns exist for existing databases
-        store_cols = {
-            row["name"]
-            for row in conn.execute("PRAGMA table_info(store_info)").fetchall()
-        }
+        store_cols = {row["name"] for row in conn.execute("PRAGMA table_info(store_info)").fetchall()}
         for col_name in (
             "licence_holder_address",
             "pharmacy_name_hi",
@@ -178,9 +166,7 @@ def init_db(settings: Settings) -> None:
             "map_url",
         ):
             if col_name not in store_cols:
-                conn.execute(
-                    f"ALTER TABLE store_info ADD COLUMN {col_name} TEXT NOT NULL DEFAULT ''"
-                )
+                conn.execute(f"ALTER TABLE store_info ADD COLUMN {col_name} TEXT NOT NULL DEFAULT ''")
 
         existing_store = conn.execute("SELECT * FROM store_info WHERE id = 1").fetchone()
         default_photo = _ensure_default_pharmacist_photo(settings.media_dir)
@@ -252,6 +238,10 @@ def init_db(settings: Settings) -> None:
                     ),
                 )
 
+        admin_cols = {row["name"] for row in conn.execute("PRAGMA table_info(admin_users)").fetchall()}
+        if "role" not in admin_cols:
+            conn.execute("ALTER TABLE admin_users ADD COLUMN role TEXT NOT NULL DEFAULT 'admin'")
+
         existing_admin = conn.execute(
             "SELECT id FROM admin_users WHERE username = ?",
             (settings.admin_user,),
@@ -261,8 +251,8 @@ def init_db(settings: Settings) -> None:
             must_change = 0 if settings.admin_initial_password else 1
             conn.execute(
                 """
-                INSERT INTO admin_users (username, password_hash, must_change_password, updated_at)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO admin_users (username, password_hash, role, must_change_password, updated_at)
+                VALUES (?, ?, 'admin', ?, ?)
                 """,
                 (settings.admin_user, hash_password(initial_pw), must_change, utc_now_iso()),
             )

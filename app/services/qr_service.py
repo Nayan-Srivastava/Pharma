@@ -5,6 +5,7 @@ import segno
 
 
 def generate_qr_svg(url: str) -> str:
+    """Generate an inline SVG QR code for the given URL."""
     qr = segno.make(url, error="m")
     buf = io.BytesIO()
     qr.save(buf, kind="svg", scale=6, border=2, xmldecl=False)
@@ -12,6 +13,7 @@ def generate_qr_svg(url: str) -> str:
 
 
 def generate_qr_png(url: str) -> bytes:
+    """Generate a downloadable PNG QR code for the given URL."""
     qr = segno.make(url, error="m")
     buf = io.BytesIO()
     qr.save(buf, kind="png", scale=10, border=2)

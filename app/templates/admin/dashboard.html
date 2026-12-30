@@ -7,15 +7,19 @@
     <div class="brand-lockup">
       <div class="rx-mark" aria-hidden="true">Rx</div>
       <div>
-        <p class="eyebrow">Store Admin Portal</p>
+        <p class="eyebrow">{{ t.admin_portal }}</p>
         <h1 class="admin-title">{{ store.pharmacy_name }}</h1>
       </div>
     </div>
     <div class="admin-header-actions">
-      <a href="/" class="btn btn-secondary btn-sm">Public Page</a>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <a href="/admin?q={{ q | urlencode }}&status={{ status }}&page={{ page }}&lang=en" class="lang-btn {% if lang == 'en' %}active{% endif %}">English</a>
+        <a href="/admin?q={{ q | urlencode }}&status={{ status }}&page={{ page }}&lang=hi" class="lang-btn {% if lang == 'hi' %}active{% endif %}">हिंदी</a>
+      </div>
+      <a href="/" class="btn btn-secondary btn-sm">{{ t.admin_public_page }}</a>
       <form method="post" action="/admin/logout" class="inline-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn btn-secondary btn-sm">Logout</button>
+        <button type="submit" class="btn btn-secondary btn-sm">{{ t.admin_logout }}</button>
       </form>
     </div>
   </div>
@@ -54,8 +58,8 @@
         </svg>
       </div>
       <div class="action-text">
-        <span class="action-title">Upload Weekly Stock</span>
-        <span class="action-desc">CSV or Excel (.xlsx) with preview</span>
+        <span class="action-title">{{ t.admin_upload_title }}</span>
+        <span class="action-desc">{{ t.admin_upload_desc }}</span>
       </div>
     </a>
     <a href="/admin/store" class="action-card">
@@ -65,8 +69,8 @@
         </svg>
       </div>
       <div class="action-text">
-        <span class="action-title">Store &amp; Pharmacist</span>
-        <span class="action-desc">Edit licence, address, phone, photo</span>
+        <span class="action-title">{{ t.admin_store_title }}</span>
+        <span class="action-desc">{{ t.admin_store_desc }}</span>
       </div>
     </a>
     <a href="/admin/qr" class="action-card">
@@ -79,36 +83,36 @@
         </svg>
       </div>
       <div class="action-text">
-        <span class="action-title">Print Counter QR</span>
-        <span class="action-desc">QR code for billing counter</span>
+        <span class="action-title">{{ t.admin_qr_title }}</span>
+        <span class="action-desc">{{ t.admin_qr_desc }}</span>
       </div>
     </a>
   </section>
 
   <section class="stats-grid" aria-label="Stock summary">
     <div class="stat-box">
-      <span class="stat-label">Total Items</span>
+      <span class="stat-label">{{ t.admin_total_items }}</span>
       <span class="stat-value">{{ counts.total }}</span>
     </div>
     <div class="stat-box">
-      <span class="stat-label">In Stock</span>
+      <span class="stat-label">{{ t.filter_in }}</span>
       <span class="stat-value stat-in">{{ counts.in_stock }}</span>
     </div>
     <div class="stat-box">
-      <span class="stat-label">Out of Stock</span>
+      <span class="stat-label">{{ t.filter_out }}</span>
       <span class="stat-value stat-out">{{ counts.out_of_stock }}</span>
     </div>
     <div class="stat-box">
-      <span class="stat-label">Last Upload</span>
+      <span class="stat-label">{{ t.admin_last_upload }}</span>
       <span class="stat-value stat-date">
-        {% if last_upload %}{{ last_upload.uploaded_at | ist_date }}{% else %}Never{% endif %}
+        {% if last_upload %}{{ last_upload.uploaded_at | ist_date }}{% else %}{{ t.admin_never }}{% endif %}
       </span>
     </div>
   </section>
 
   <section class="card" aria-label="Manage medicine stock">
-    <h2>Manual Stock Toggle</h2>
-    <p class="muted">Search any medicine below to switch it between In stock and Out of stock.</p>
+    <h2>{{ t.admin_manual_toggle }}</h2>
+    <p class="muted">{{ t.admin_manual_toggle_desc }}</p>
 
     <form method="get" action="/admin" class="search-form">
       <div class="search-row">
@@ -117,16 +121,16 @@
             <circle cx="11" cy="11" r="8"/>
             <line x1="21" y1="21" x2="16.65" y2="16.65"/>
           </svg>
-          <label for="admin-q" class="sr-only">Search medicines</label>
-          <input id="admin-q" type="search" name="q" value="{{ q }}" placeholder="Search brand, generic, or manufacturer...">
+          <label for="admin-q" class="sr-only">{{ t.search_placeholder }}</label>
+          <input id="admin-q" type="search" name="q" value="{{ q }}" placeholder="{{ t.search_placeholder }}">
         </div>
         <input type="hidden" name="status" value="{{ status }}">
-        <button type="submit" class="btn btn-primary">Search</button>
+        <button type="submit" class="btn btn-primary">{{ t.search_btn }}</button>
       </div>
       <div class="filter-pills">
-        <a href="/admin?q={{ q | urlencode }}&status=all" class="pill {% if status == 'all' %}active{% endif %}">All</a>
-        <a href="/admin?q={{ q | urlencode }}&status=in" class="pill {% if status == 'in' %}active{% endif %}">In stock</a>
-        <a href="/admin?q={{ q | urlencode }}&status=out" class="pill {% if status == 'out' %}active{% endif %}">Out of stock</a>
+        <a href="/admin?q={{ q | urlencode }}&status=all" class="pill {% if status == 'all' %}active{% endif %}">{{ t.filter_all }}</a>
+        <a href="/admin?q={{ q | urlencode }}&status=in" class="pill {% if status == 'in' %}active{% endif %}">{{ t.filter_in }}</a>
+        <a href="/admin?q={{ q | urlencode }}&status=out" class="pill {% if status == 'out' %}active{% endif %}">{{ t.filter_out }}</a>
       </div>
     </form>
 
@@ -151,7 +155,7 @@
             <input type="hidden" name="page" value="{{ page }}">
             <label class="sr-only" for="m-price-{{ med.id }}">Price</label>
             <input id="m-price-{{ med.id }}" type="text" name="selling_price" value="{{ med.selling_price }}" placeholder="₹0.00" class="price-input">
-            <button type="submit" class="btn btn-secondary btn-sm">Save Price</button>
+            <button type="submit" class="btn btn-secondary btn-sm">{{ t.admin_save_price }}</button>
           </form>
           <form method="post" action="/admin/medicines/{{ med.id }}/toggle" class="toggle-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -159,7 +163,7 @@
             <input type="hidden" name="status" value="{{ status }}">
             <input type="hidden" name="page" value="{{ page }}">
             <button type="submit" class="btn btn-secondary btn-block">
-              {% if med.is_in_stock %}Mark Out of stock{% else %}Mark In stock{% endif %}
+              {% if med.is_in_stock %}{{ t.admin_mark_out }}{% else %}{{ t.admin_mark_in }}{% endif %}
             </button>
           </form>
         </article>
@@ -170,12 +174,12 @@
         <table class="stock-table">
           <thead>
             <tr>
-              <th>Brand Name</th>
-              <th>Generic Name</th>
-              <th>Manufacturer</th>
-              <th>Price</th>
-              <th>Status</th>
-              <th>Action</th>
+              <th>{{ t.col_brand }}</th>
+              <th>{{ t.col_generic }}</th>
+              <th>{{ t.col_manufacturer }}</th>
+              <th>{{ t.col_price }}</th>
+              <th>{{ t.col_availability }}</th>
+              <th>{{ t.admin_action }}</th>
             </tr>
           </thead>
           <tbody>
@@ -190,16 +194,16 @@
                   <input type="hidden" name="q" value="{{ q }}">
                   <input type="hidden" name="status" value="{{ status }}">
                   <input type="hidden" name="page" value="{{ page }}">
-                  <label class="sr-only" for="d-price-{{ med.id }}">Price</label>
+                  <label class="sr-only" for="d-price-{{ med.id }}">{{ t.col_price }}</label>
                   <input id="d-price-{{ med.id }}" type="text" name="selling_price" value="{{ med.selling_price }}" placeholder="₹0.00" class="price-input">
-                  <button type="submit" class="btn btn-secondary btn-sm">Save</button>
+                  <button type="submit" class="btn btn-secondary btn-sm">{{ t.admin_save }}</button>
                 </form>
               </td>
               <td>
                 {% if med.is_in_stock %}
-                  <span class="badge badge-in">In stock</span>
+                  <span class="badge badge-in">{{ t.in_stock }}</span>
                 {% else %}
-                  <span class="badge badge-out">Out of stock</span>
+                  <span class="badge badge-out">{{ t.out_of_stock }}</span>
                 {% endif %}
               </td>
               <td>
@@ -209,7 +213,7 @@
                   <input type="hidden" name="status" value="{{ status }}">
                   <input type="hidden" name="page" value="{{ page }}">
                   <button type="submit" class="btn btn-secondary btn-sm">
-                    {% if med.is_in_stock %}Mark Out of stock{% else %}Mark In stock{% endif %}
+                    {% if med.is_in_stock %}{{ t.admin_mark_out }}{% else %}{{ t.admin_mark_in }}{% endif %}
                   </button>
                 </form>
               </td>
@@ -219,24 +223,17 @@
         </table>
       </div>
 
-      {% if total_pages > 1 %}
-      <nav class="pagination" aria-label="Admin stock pages">
-        {% if page > 1 %}
-          <a class="btn btn-secondary" href="/admin?q={{ q | urlencode }}&status={{ status }}&page={{ page - 1 }}">&larr; Previous</a>
-        {% else %}
-          <span class="btn btn-disabled">&larr; Previous</span>
-        {% endif %}
-        <span class="page-info">Page {{ page }} of {{ total_pages }}</span>
-        {% if page < total_pages %}
-          <a class="btn btn-secondary" href="/admin?q={{ q | urlencode }}&status={{ status }}&page={{ page + 1 }}">Next &rarr;</a>
-        {% else %}
-          <span class="btn btn-disabled">Next &rarr;</span>
-        {% endif %}
-      </nav>
-      {% endif %}
+      {% set base_url = '/admin' %}
+      {% set pagination_label = 'Admin stock pages' %}
+      {% set prev_label = t.prev_page %}
+      {% set next_label = t.next_page %}
+      {% set page_word = t.page_word %}
+      {% set of_word = t.of_word %}
+      {% include "partials/_pagination.html" %}
     {% else %}
-      <p class="muted">No medicines found.</p>
+      <p class="muted">{{ t.admin_no_meds }}</p>
     {% endif %}
   </section>
 </main>
+{% include "partials/_admin_footer.html" %}
 {% endblock %}

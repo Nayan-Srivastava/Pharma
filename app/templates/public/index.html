@@ -240,23 +240,13 @@
         </table>
       </div>
 
-      {% if total_pages > 1 %}
-      <nav class="pagination" aria-label="Stock list pages">
-        {% if page > 1 %}
-          <a class="btn btn-secondary" href="/?q={{ q | urlencode }}&status={{ status }}&page={{ page - 1 }}&lang={{ lang }}">&larr; {{ t.prev_page }}</a>
-        {% else %}
-          <span class="btn btn-disabled" aria-disabled="true">&larr; {{ t.prev_page }}</span>
-        {% endif %}
-
-        <span class="page-info">{{ t.page_word }} {{ page }} {{ t.of_word }} {{ total_pages }}</span>
-
-        {% if page < total_pages %}
-          <a class="btn btn-secondary" href="/?q={{ q | urlencode }}&status={{ status }}&page={{ page + 1 }}&lang={{ lang }}">{{ t.next_page }} &rarr;</a>
-        {% else %}
-          <span class="btn btn-disabled" aria-disabled="true">{{ t.next_page }} &rarr;</span>
-        {% endif %}
-      </nav>
-      {% endif %}
+      {% set base_url = '/' %}
+      {% set pagination_label = 'Stock list pages' %}
+      {% set prev_label = t.prev_page %}
+      {% set next_label = t.next_page %}
+      {% set page_word = t.page_word %}
+      {% set of_word = t.of_word %}
+      {% include "partials/_pagination.html" %}
     {% else %}
       <div class="empty-state">
         <p><strong>{{ t.empty_title }}</strong></p>

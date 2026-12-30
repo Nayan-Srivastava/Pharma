@@ -2,12 +2,14 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from typing import Optional
 
-from fastapi import Request
+from fastapi import Request, UploadFile
+from fastapi.responses import Response
 from fastapi.templating import Jinja2Templates
 
-from app.auth import SESSION_COOKIE_NAME, create_csrf_token, verify_session_token
-from app.config import Settings
+from app.core.config import Settings
+from app.core.security import SESSION_COOKIE_NAME, create_csrf_token, verify_session_token
 
 TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -55,3 +57,35 @@ def get_csrf_for_request(request: Request, settings: Settings) -> str:
 
 def get_client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
+
+
+def resolve_lang(request: Request, lang_param: Optional[str] = None) -> str:
+    active = lang_param if lang_param in ("en", "hi") else request.cookies.get("pharma_lang", "en")
+    return active if active in ("en", "hi") else "en"
+
+
+def apply_lang_cookie(resp: Response, settings: Settings, lang_param: Optional[str]) -> Response:
+    if lang_param in ("en", "hi"):
+        resp.set_cookie(
+            key="pharma_lang",
+            value=lang_param,
+            max_age=60 * 60 * 24 * 30,
+            samesite="lax",
+            secure=settings.https_only,
+        )
+    return resp
+
+
+async def read_upload_limited(upload: UploadFile, max_bytes: int) -> bytes:
+    """Stream-read an uploaded file up to max_bytes to prevent memory DoS."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise ValueError(f"Uploaded file exceeds maximum allowed size ({max_bytes // (1024 * 1024)} MB).")
+        chunks.append(chunk)
+    return b"".join(chunks)

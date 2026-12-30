@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ status_code }} — {{ title }}{% endblock %}
+
+{% block body %}
+<main class="container auth-container">
+  <div class="card auth-card">
+    <p class="eyebrow">Error {{ status_code }}</p>
+    <h1>{{ title }}</h1>
+    <p class="muted">{{ message }}</p>
+    <p class="auth-back"><a href="/" class="btn btn-primary btn-block">Back to Home</a></p>
+  </div>
+</main>
+{% endblock %}

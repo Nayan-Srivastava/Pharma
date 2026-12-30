@@ -11,9 +11,11 @@ from fastapi.testclient import TestClient
 from openpyxl import Workbook
 from PIL import Image
 
-from app.config import Settings
-from app.db import db_session, init_db
+from app.core.config import Settings
+from app.core.database import db_session, init_db
+from app.core.security import hash_password
 from app.main import create_app
+from app.services.i18n_service import transliterate_to_hindi
 from scripts.backup_db import run_backup
 
 
@@ -103,6 +105,17 @@ def test_admin_auth_required_and_login_works(app_env):
     assert dash.status_code == 200
     assert "Upload Weekly Stock" in dash.text
 
+    # Switch admin language to Hindi and back to English
+    dash_hi = client.get("/admin?lang=hi")
+    assert dash_hi.status_code == 200
+    assert "साप्ताहिक स्टॉक अपलोड करें" in dash_hi.text
+    assert dash_hi.cookies.get("pharma_lang") == "hi"
+
+    dash_en = client.get("/admin?lang=en")
+    assert dash_en.status_code == 200
+    assert "Upload Weekly Stock" in dash_en.text
+    assert dash_en.cookies.get("pharma_lang") == "en"
+
 
 def test_edit_store_details_and_pharmacist_photo(app_env):
     client, settings = app_env
@@ -158,7 +171,6 @@ def test_edit_store_details_and_pharmacist_photo(app_env):
     assert "रमेश" in hi_pub.text
 
     # Verify transliteration endpoint & offline spelling for "rama medicals"
-    from app.i18n import transliterate_to_hindi
     assert transliterate_to_hindi("rama medicals") == "रामा मेडिकल्स"
     tr = client.get("/admin/transliterate?text=rama+medicals")
     assert tr.status_code == 200
@@ -469,3 +481,63 @@ def test_security_headers_path_traversal_and_session_invalidation(app_env):
     )
     assert relogin.status_code == 200
     assert "Upload Weekly Stock" in relogin.text
+
+
+def test_password_hashing_role_check_sqli_and_rate_limit(app_env):
+    client, settings = app_env
+
+    # 1. Password in DB is PBKDF2-SHA256 hashed, never plaintext
+    raw_db = sqlite3.connect(settings.db_path)
+    row = raw_db.execute("SELECT password_hash, role FROM admin_users WHERE username = 'admin'").fetchone()
+    raw_db.close()
+    assert row is not None
+    assert row[0].startswith("pbkdf2_sha256$")
+    assert "testpassword123" not in row[0]
+    assert row[1] == "admin"
+
+    # 2. SQL injection & wildcard strings in public search are treated strictly as data
+    with db_session(settings.db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO medicines (brand_name, generic_name, manufacturer, norm_key, is_in_stock, selling_price, updated_at)
+            VALUES ('Dolo 650', 'Paracetamol', 'Micro Labs', 'dolo 650|paracetamol|micro labs', 1, '₹34.00', '2026-12-30T00:00:00+00:00')
+            """
+        )
+    sqli = client.get("/?q=' OR 1=1 --")
+    assert sqli.status_code == 200
+    assert "Dolo 650" not in sqli.text
+    wildcard = client.get("/?q=%")
+    assert wildcard.status_code == 200
+    assert "Dolo 650" not in wildcard.text
+
+    # 3. Server-side role check rejects non-admin role even with valid password
+    with db_session(settings.db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO admin_users (username, password_hash, role, must_change_password, updated_at)
+            VALUES ('staff', ?, 'viewer', 0, '2026-12-30T00:00:00+00:00')
+            """,
+            (hash_password("staffpassword123"),),
+        )
+    login_page = client.get("/admin/login")
+    csrf = _extract_csrf(login_page.text)
+    denied = client.post(
+        "/admin/login",
+        data={"username": "staff", "password": "staffpassword123", "csrf_token": csrf},
+    )
+    assert denied.status_code == 401
+
+    # 4. Login rate limiting triggers 429 after repeated failures
+    from app.routes.admin import login_limiter
+    login_limiter.reset("testclient")
+    for _ in range(8):
+        client.post(
+            "/admin/login",
+            data={"username": "admin", "password": "wrong", "csrf_token": csrf},
+        )
+    blocked = client.post(
+        "/admin/login",
+        data={"username": "admin", "password": "wrong", "csrf_token": csrf},
+    )
+    assert blocked.status_code == 429
+    login_limiter.reset("testclient")

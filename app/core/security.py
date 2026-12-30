@@ -16,12 +16,14 @@ PBKDF2_ITERATIONS = 260_000
 
 
 def hash_password(password: str) -> str:
+    """Hash a plaintext password using PBKDF2-HMAC-SHA256 with a random salt."""
     salt = secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), PBKDF2_ITERATIONS)
     return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt}${dk.hex()}"
 
 
 def verify_password(password: str, stored_hash: str) -> bool:
+    """Verify a plaintext password against a stored PBKDF2-HMAC-SHA256 hash."""
     try:
         scheme, iter_str, salt, hex_digest = stored_hash.split("$", 3)
         if scheme != "pbkdf2_sha256":
@@ -33,12 +35,13 @@ def verify_password(password: str, stored_hash: str) -> bool:
         return False
 
 
+def password_version(password_hash: str) -> str:
+    """Short version fingerprint so password changes invalidate older sessions."""
+    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:12]
+
+
 def _serializer(secret_key: str, salt: str) -> URLSafeTimedSerializer:
     return URLSafeTimedSerializer(secret_key=secret_key, salt=salt)
-
-
-def password_version(password_hash: str) -> str:
-    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:12]
 
 
 def create_session_token(secret_key: str, username: str, pw_ver: str = "") -> str:
@@ -60,7 +63,8 @@ def verify_session_token(secret_key: str, token: Optional[str]) -> Optional[tupl
 
 def create_csrf_token(secret_key: str, session_token: str = "") -> str:
     nonce = secrets.token_urlsafe(16)
-    return _serializer(secret_key, "csrf-token").dumps({"n": nonce, "s": hashlib.sha256(session_token.encode()).hexdigest()[:16]})
+    session_fp = hashlib.sha256(session_token.encode()).hexdigest()[:16]
+    return _serializer(secret_key, "csrf-token").dumps({"n": nonce, "s": session_fp})
 
 
 def verify_csrf_token(secret_key: str, csrf_token: Optional[str], session_token: str = "") -> bool:
@@ -74,8 +78,8 @@ def verify_csrf_token(secret_key: str, csrf_token: Optional[str], session_token:
         return False
 
 
-class LoginRateLimiter:
-    """Simple in-memory sliding-window rate limiter per client IP."""
+class SlidingWindowRateLimiter:
+    """In-memory sliding-window rate limiter per key (e.g. client IP)."""
 
     def __init__(self, max_attempts: int = 8, window_seconds: int = 300) -> None:
         self.max_attempts = max_attempts
@@ -91,12 +95,19 @@ class LoginRateLimiter:
         self._prune(key, now)
         return len(self._attempts[key]) >= self.max_attempts
 
-    def record_failure(self, key: str) -> None:
+    def record(self, key: str) -> None:
         now = time.monotonic()
         if len(self._attempts) > 10_000:
             self._attempts.clear()
         self._prune(key, now)
         self._attempts[key].append(now)
+
+    def allow(self, key: str) -> bool:
+        """Check and record an attempt in one step; returns False if rate limit exceeded."""
+        if self.is_blocked(key):
+            return False
+        self.record(key)
+        return True
 
     def reset(self, key: str) -> None:
         self._attempts.pop(key, None)

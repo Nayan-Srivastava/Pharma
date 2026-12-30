@@ -5,11 +5,15 @@
 <header class="admin-header">
   <div class="container admin-header-inner">
     <div>
-      <p class="eyebrow">Admin Area</p>
-      <h1 class="admin-title">Store &amp; Pharmacist Details</h1>
+      <p class="eyebrow">{{ t.admin_area }}</p>
+      <h1 class="admin-title">{{ t.admin_store_details_title }}</h1>
     </div>
     <div class="admin-header-actions">
-      <a href="/admin" class="btn btn-secondary btn-sm">&larr; Dashboard</a>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <a href="/admin/store?lang=en" class="lang-btn {% if lang == 'en' %}active{% endif %}">English</a>
+        <a href="/admin/store?lang=hi" class="lang-btn {% if lang == 'hi' %}active{% endif %}">हिंदी</a>
+      </div>
+      <a href="/admin" class="btn btn-secondary btn-sm">&larr; {{ t.admin_dashboard_link }}</a>
     </div>
   </div>
 </header>
@@ -174,4 +178,5 @@
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
 <script src="/static/js/transliterate.js" defer></script>
 <script src="/static/js/map_picker.js" defer></script>
+{% include "partials/_admin_footer.html" %}
 {% endblock %}

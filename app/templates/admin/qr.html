@@ -5,11 +5,15 @@
 <header class="admin-header no-print">
   <div class="container admin-header-inner">
     <div>
-      <p class="eyebrow">Admin Area</p>
-      <h1 class="admin-title">Billing Counter QR Code</h1>
+      <p class="eyebrow">{{ t.admin_area }}</p>
+      <h1 class="admin-title">{{ t.admin_qr_title }}</h1>
     </div>
     <div class="admin-header-actions">
-      <a href="/admin" class="btn btn-secondary btn-sm">&larr; Dashboard</a>
+      <div class="lang-switch" role="group" aria-label="Language">
+        <a href="/admin/qr?lang=en" class="lang-btn {% if lang == 'en' %}active{% endif %}">English</a>
+        <a href="/admin/qr?lang=hi" class="lang-btn {% if lang == 'hi' %}active{% endif %}">हिंदी</a>
+      </div>
+      <a href="/admin" class="btn btn-secondary btn-sm">&larr; {{ t.admin_dashboard_link }}</a>
     </div>
   </div>
 </header>
@@ -40,4 +44,5 @@
     <p class="qr-phone">Call to confirm: <strong>{{ store.phone }}</strong></p>
   </section>
 </main>
+{% include "partials/_admin_footer.html" %}
 {% endblock %}

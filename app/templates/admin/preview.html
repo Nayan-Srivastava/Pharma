@@ -15,11 +15,8 @@
 </header>
 
 <main class="container main-content">
-  <div class="stepper" aria-label="Upload steps">
-    <div class="step done">1. Upload File</div>
-    <div class="step done">2. Match Columns</div>
-    <div class="step active">3. Preview &amp; Publish</div>
-  </div>
+  {% set step = 3 %}
+  {% include "partials/_upload_stepper.html" %}
 
   {% if error %}
     <div class="alert alert-danger" role="alert">{{ error }}</div>
@@ -137,4 +134,5 @@
   </section>
   {% endif %}
 </main>
+{% include "partials/_admin_footer.html" %}
 {% endblock %}

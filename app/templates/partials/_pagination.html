@@ -1,0 +1,17 @@
+{% if total_pages > 1 %}
+<nav class="pagination" aria-label="{{ pagination_label | default('Pages') }}">
+  {% if page > 1 %}
+    <a class="btn btn-secondary" href="{{ base_url }}?q={{ q | urlencode }}&status={{ status }}&page={{ page - 1 }}{% if lang is defined %}&lang={{ lang }}{% endif %}">&larr; {{ prev_label | default('Previous') }}</a>
+  {% else %}
+    <span class="btn btn-disabled" aria-disabled="true">&larr; {{ prev_label | default('Previous') }}</span>
+  {% endif %}
+
+  <span class="page-info">{{ page_word | default('Page') }} {{ page }} {{ of_word | default('of') }} {{ total_pages }}</span>
+
+  {% if page < total_pages %}
+    <a class="btn btn-secondary" href="{{ base_url }}?q={{ q | urlencode }}&status={{ status }}&page={{ page + 1 }}{% if lang is defined %}&lang={{ lang }}{% endif %}">{{ next_label | default('Next') }} &rarr;</a>
+  {% else %}
+    <span class="btn btn-disabled" aria-disabled="true">{{ next_label | default('Next') }} &rarr;</span>
+  {% endif %}
+</nav>
+{% endif %}

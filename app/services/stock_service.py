@@ -3,16 +3,17 @@ from __future__ import annotations
 import csv
 import io
 import json
+import math
 import re
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from openpyxl import load_workbook
 
-from app.db import db_session, utc_now_iso
+from app.core.database import db_session, utc_now_iso
 
 MAX_STOCK_ROWS = 50_000
 PREVIEW_TTL_HOURS = 2
@@ -56,11 +57,25 @@ def parse_is_in_stock(raw_value: Any) -> bool:
     cleaned = text.replace(",", "")
     try:
         return float(cleaned) > 0
-    except ValueError:
+    except ValueError as exc:
         raise StockImportError(
             f"Could not understand stock quantity/status value '{raw_value}'. "
             "Use numbers (e.g. 10, 0) or 'In stock' / 'Out of stock'."
-        )
+        ) from exc
+
+
+def format_selling_price(raw_value: Any) -> str:
+    text = collapse_ws(raw_value)
+    if not text:
+        return ""
+    cleaned = text.replace("₹", "").replace("Rs.", "").replace("Rs", "").replace(",", "").strip()
+    try:
+        num = float(cleaned)
+        if num <= 0:
+            return ""
+        return f"₹{num:.2f}"
+    except ValueError:
+        return text[:32]
 
 
 def parse_spreadsheet_bytes(filename: str, raw_bytes: bytes) -> tuple[list[str], list[dict[str, str]]]:
@@ -133,8 +148,8 @@ def _parse_xlsx(raw_bytes: bytes) -> tuple[list[str], list[dict[str, str]]]:
         row_iter = ws.iter_rows(values_only=True)
         try:
             first_row = next(row_iter)
-        except StopIteration:
-            raise StockImportError("The Excel sheet is empty.")
+        except StopIteration as exc:
+            raise StockImportError("The Excel sheet is empty.") from exc
 
         raw_headers = [collapse_ws(h) for h in first_row]
         while raw_headers and not raw_headers[-1]:
@@ -187,20 +202,6 @@ def suggest_column_mapping(headers: list[str]) -> dict[str, str]:
     }
 
 
-def format_selling_price(raw_value: Any) -> str:
-    text = collapse_ws(raw_value)
-    if not text:
-        return ""
-    cleaned = text.replace("₹", "").replace("Rs.", "").replace("Rs", "").replace(",", "").strip()
-    try:
-        num = float(cleaned)
-        if num <= 0:
-            return ""
-        return f"₹{num:.2f}"
-    except ValueError:
-        return text[:32]
-
-
 def is_sensitive_header(header: str) -> bool:
     return bool(SENSITIVE_COLUMN_PATTERNS.search(header or ""))
 
@@ -235,7 +236,6 @@ def build_sanitized_preview(
     if not brand_col or not quantity_col:
         raise StockImportError("Brand Name and Quantity/Stock columns are required.")
 
-    # Aggregate uploaded rows by normalized key (only sanitized fields kept)
     uploaded_map: dict[str, dict[str, Any]] = {}
     for idx, row in enumerate(records, start=2):
         if brand_col not in row or quantity_col not in row:
@@ -253,7 +253,6 @@ def build_sanitized_preview(
 
         key = make_norm_key(brand, generic, manufacturer)
         if key in uploaded_map:
-            # If any batch/row is in stock, mark the medicine in stock
             if in_stock:
                 uploaded_map[key]["is_in_stock"] = True
             if selling_price and not uploaded_map[key].get("selling_price"):
@@ -309,7 +308,6 @@ def build_sanitized_preview(
                 else:
                     unchanged += 1
 
-        # Missing items from complete list become Out of stock
         missing_keys: list[str] = []
         for key, prev in existing_by_key.items():
             if key not in uploaded_map and prev["is_in_stock"] == 1:
@@ -323,6 +321,7 @@ def build_sanitized_preview(
                         "manufacturer": prev["manufacturer"],
                         "norm_key": key,
                         "is_in_stock": False,
+                        "selling_price": "",
                         "change": "Missing from file → Out of stock",
                     }
                 )
@@ -385,6 +384,23 @@ def build_sanitized_preview(
         )
 
 
+def get_preview(db_path: Path, token: str) -> Optional[dict[str, Any]]:
+    with db_session(db_path) as conn:
+        row = conn.execute(
+            "SELECT filename, payload_json FROM stock_previews WHERE token = ?",
+            (token,),
+        ).fetchone()
+    if not row:
+        return None
+    payload = json.loads(row["payload_json"])
+    return {"filename": row["filename"], "payload": payload}
+
+
+def delete_preview(db_path: Path, token: str) -> None:
+    with db_session(db_path) as conn:
+        conn.execute("DELETE FROM stock_previews WHERE token = ?", (token,))
+
+
 def publish_preview(db_path: Path, token: str) -> dict[str, Any]:
     with db_session(db_path) as conn:
         row = conn.execute(
@@ -397,7 +413,6 @@ def publish_preview(db_path: Path, token: str) -> dict[str, Any]:
         payload = json.loads(row["payload_json"])
         now = utc_now_iso()
 
-        # Mark all existing medicines out of stock first (complete-list semantics)
         conn.execute("UPDATE medicines SET is_in_stock = 0, updated_at = ?", (now,))
 
         in_stock_count = 0
@@ -451,3 +466,147 @@ def publish_preview(db_path: Path, token: str) -> dict[str, Any]:
 
         conn.execute("DELETE FROM stock_previews WHERE token = ?", (token,))
         return summary
+
+
+def get_last_upload(db_path: Path) -> Optional[dict[str, Any]]:
+    with db_session(db_path) as conn:
+        row = conn.execute("SELECT * FROM stock_uploads ORDER BY id DESC LIMIT 1").fetchone()
+        return dict(row) if row else None
+
+
+def get_stock_age_days(last_upload: Optional[dict[str, Any]]) -> Optional[int]:
+    if not last_upload or not last_upload.get("uploaded_at"):
+        return None
+    try:
+        dt = datetime.fromisoformat(last_upload["uploaded_at"])
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        delta = datetime.now(timezone.utc) - dt
+        return max(0, delta.days)
+    except ValueError:
+        return None
+
+
+def search_medicines(
+    db_path: Path,
+    *,
+    query: str = "",
+    status_filter: str = "all",
+    page: int = 1,
+    per_page: int = 25,
+) -> tuple[list[dict[str, Any]], int, int, int]:
+    """Return (medicines, total_count, clamped_page, total_pages)."""
+    page = max(1, page)
+
+    where_clauses: list[str] = []
+    params: list[Any] = []
+
+    q = query.strip()
+    if q:
+        escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        like = f"%{escaped}%"
+        where_clauses.append(
+            "(brand_name LIKE ? ESCAPE '\\' COLLATE NOCASE "
+            "OR generic_name LIKE ? ESCAPE '\\' COLLATE NOCASE "
+            "OR manufacturer LIKE ? ESCAPE '\\' COLLATE NOCASE)"
+        )
+        params.extend([like, like, like])
+
+    if status_filter == "in":
+        where_clauses.append("is_in_stock = 1")
+    elif status_filter == "out":
+        where_clauses.append("is_in_stock = 0")
+
+    where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+
+    with db_session(db_path) as conn:
+        total_row = conn.execute(
+            f"SELECT COUNT(*) AS cnt FROM medicines {where_sql}",
+            params,
+        ).fetchone()
+        total = int(total_row["cnt"]) if total_row else 0
+        total_pages = max(1, math.ceil(total / per_page))
+        clamped_page = min(page, total_pages)
+        offset = (clamped_page - 1) * per_page
+
+        rows = conn.execute(
+            f"""
+            SELECT id, brand_name, generic_name, manufacturer, is_in_stock, selling_price, updated_at
+            FROM medicines
+            {where_sql}
+            ORDER BY is_in_stock DESC, brand_name COLLATE NOCASE ASC
+            LIMIT ? OFFSET ?
+            """,
+            [*params, per_page, offset],
+        ).fetchall()
+        return [dict(r) for r in rows], total, clamped_page, total_pages
+
+
+def get_stock_counts(db_path: Path) -> dict[str, int]:
+    with db_session(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN is_in_stock = 1 THEN 1 ELSE 0 END), 0) AS in_stock,
+                COALESCE(SUM(CASE WHEN is_in_stock = 0 THEN 1 ELSE 0 END), 0) AS out_of_stock
+            FROM medicines
+            """
+        ).fetchone()
+        return dict(row) if row else {"total": 0, "in_stock": 0, "out_of_stock": 0}
+
+
+def toggle_medicine_stock(db_path: Path, medicine_id: int) -> Optional[bool]:
+    with db_session(db_path) as conn:
+        row = conn.execute("SELECT is_in_stock FROM medicines WHERE id = ?", (medicine_id,)).fetchone()
+        if not row:
+            return None
+        new_val = 0 if row["is_in_stock"] == 1 else 1
+        conn.execute(
+            "UPDATE medicines SET is_in_stock = ?, updated_at = ? WHERE id = ?",
+            (new_val, utc_now_iso(), medicine_id),
+        )
+        return bool(new_val)
+
+
+def update_medicine_price(db_path: Path, medicine_id: int, selling_price: str) -> bool:
+    with db_session(db_path) as conn:
+        cur = conn.execute(
+            "UPDATE medicines SET selling_price = ?, updated_at = ? WHERE id = ?",
+            (selling_price, utc_now_iso(), medicine_id),
+        )
+        return cur.rowcount > 0
+
+
+def get_column_mapping(db_path: Path) -> Optional[dict[str, str]]:
+    with db_session(db_path) as conn:
+        row = conn.execute(
+            "SELECT brand_col, generic_col, manufacturer_col, quantity_col, price_col FROM column_mappings WHERE id = 1"
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def save_column_mapping(
+    db_path: Path,
+    *,
+    brand_col: str,
+    generic_col: str,
+    manufacturer_col: str,
+    quantity_col: str,
+    price_col: str = "",
+) -> None:
+    with db_session(db_path) as conn:
+        conn.execute(
+            """
+            INSERT INTO column_mappings (id, brand_col, generic_col, manufacturer_col, quantity_col, price_col, updated_at)
+            VALUES (1, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                brand_col = excluded.brand_col,
+                generic_col = excluded.generic_col,
+                manufacturer_col = excluded.manufacturer_col,
+                quantity_col = excluded.quantity_col,
+                price_col = excluded.price_col,
+                updated_at = excluded.updated_at
+            """,
+            (brand_col, generic_col, manufacturer_col, quantity_col, price_col, utc_now_iso()),
+        )

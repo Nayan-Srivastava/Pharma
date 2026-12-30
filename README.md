@@ -1,22 +1,49 @@
 # Retail Medical Store Website (Uttar Pradesh)
 
-Mobile-first, server-rendered web portal for a retail medical store in Uttar Pradesh, India.
+Mobile-first, server-rendered web portal for a retail medical store in Uttar Pradesh, India, built with **FastAPI**, **Jinja2**, and **SQLite**.
+
+## Project Structure
+
+```text
+├── app/
+│   ├── core/                  # Environment config (.env), SQLite setup/migrations, auth & rate limiters
+│   │   ├── config.py
+│   │   ├── database.py
+│   │   └── security.py
+│   ├── services/              # Business logic separated from HTTP routes & templates
+│   │   ├── i18n_service.py    # English/Hindi translations & Roman-to-Devanagari transliterator
+│   │   ├── qr_service.py      # Counter QR SVG/PNG generation
+│   │   ├── stock_service.py   # CSV/XLSX parsing, column mapping, preview, publish, search
+│   │   └── store_service.py   # Store validation, details CRUD, pharmacist photo processing
+│   ├── routes/                # Thin FastAPI route controllers
+│   │   ├── public.py          # Public store & stock page, media serving, /health
+│   │   └── admin.py           # Auth, store/map editor, stock upload/preview, QR poster
+│   ├── templates/             # Jinja2 HTML views + reusable partials/
+│   ├── static/                # Zero-dependency CSS & lightweight admin JS
+│   ├── main.py                # App factory, security headers, global error handlers
+│   └── web.py                 # Template engine, IST filters, request/upload helpers
+├── scripts/
+│   ├── backup_db.py           # Hot SQLite backup with retention pruning
+│   └── set_admin_password.py  # CLI admin password setter
+├── deploy/                    # Caddyfile (HTTPS) & systemd service unit
+├── .github/workflows/ci.yml   # GitHub Actions CI (Python 3.12 & 3.13 + pytest)
+├── .env.example               # Environment configuration template
+├── sample_stock.csv           # Sample weekly stock CSV
+└── tests/test_app.py          # End-to-end & security test suite
+```
 
 ## Features
-- **Public Page (no login)**: Displays pharmacy name, Form 20 & Form 21 licence numbers, licence holder, premises address, registered pharmacist details & photo, click-to-call phone number, `"Stock as of [date]. Please call to confirm availability."`, and a paginated, server-side searchable stock list (`In stock` / `Out of stock` only — no quantities or prices).
-- **Mobile-first Responsive UI**: Usable from `320px` width upwards with `44px+` touch targets, `16px` readable inputs, card layout on phones, table layout on tablets/desktops, and zero sideways scrolling.
+- **Public Page (`/`, no login)**: Bilingual **English / हिंदी** switcher, pharmacy name, Form 20 & Form 21 licence numbers, licence holder name & address, premises address, optional Google Maps directions link, registered pharmacist details & photo, click-to-call phone link, UP FSDA footer disclosure, and paginated server-side stock search (`In stock` / `Out of stock` + selling price).
 - **Admin Area (`/admin`)**:
-  - Secure login with PBKDF2-SHA256 password hashing, signed `HttpOnly` cookies, CSRF protection, and login rate limiting.
-  - Edit store & pharmacist details and upload a pharmacist photo (automatically resized and compressed to a small JPEG).
-  - Weekly CSV / Excel (`.xlsx`) upload with one-time remembered column matching, preview before publishing, high out-of-stock warning, and atomic publish (failed uploads keep the previous stock list intact).
-  - Manual In-stock / Out-of-stock toggle per medicine.
-  - Automatic reminder when stock is older than 6 days.
-  - Printable billing counter QR code (`/admin/qr` and `/admin/qr.png`).
-- **Privacy**: Purchase price, margin, and supplier columns are never stored or displayed.
+  - PBKDF2-SHA256 password hashing, server-side `role == 'admin'` verification, signed `HttpOnly` cookies, session invalidation on password change, CSRF protection, and per-IP sliding-window rate limiting.
+  - Edit store & pharmacist details with live English-to-Hindi auto-transliteration, interactive OpenStreetMap location picker, and automatic photo resizing.
+  - Weekly CSV / Excel (`.xlsx`) upload with remembered column matching, preview before publishing, high out-of-stock warning, and atomic publish (failed uploads keep the previous stock list intact).
+  - Manual In-stock / Out-of-stock toggle and inline price editing per medicine, >6-day stock age reminder, and printable billing counter QR code (`/admin/qr`).
+- **Privacy**: Purchase price (`PTR`/`PTS`), margin, and supplier columns are never stored or displayed.
 
 ---
 
-## Local Setup (Windows / Linux / macOS)
+## Local Setup
 
 1. **Create a virtual environment and install dependencies**:
    ```bash
@@ -28,19 +55,27 @@ Mobile-first, server-rendered web portal for a retail medical store in Uttar Pra
    pip install -r requirements.txt
    ```
 
-2. **Set an initial admin password** (recommended; otherwise default is `changeme123` with a prompt to change it after login):
+2. **Configure environment variables**:
+   ```bash
+   cp .env.example .env
+   ```
+   Edit `.env` as needed (set `PHARMA_SECRET_KEY` and `PHARMA_ADMIN_PASSWORD` for production).
+
+3. **Set an admin password** (if not set via `.env`):
    ```bash
    python scripts/set_admin_password.py
    ```
 
-3. **Run the server**:
+4. **Run the server**:
    ```bash
    uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
    ```
    Open `http://localhost:8000` for the public page and `http://localhost:8000/admin` for the admin area.
 
-4. **Test with the included sample CSV**:
-   Upload `sample_stock.csv` from `/admin/upload`. Notice it includes `Purchase Price`, `Margin %`, and `Supplier` columns — these are automatically ignored and never stored.
+5. **Run tests**:
+   ```bash
+   pytest -v
+   ```
 
 ---
 
@@ -65,14 +100,12 @@ Mobile-first, server-rendered web portal for a retail medical store in Uttar Pra
    ```
 
 3. **Enable HTTPS with Caddy**:
-   Install Caddy (`sudo apt install caddy`), update `deploy/Caddyfile` with your domain name, and reload:
    ```bash
    sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
    sudo systemctl reload caddy
    ```
 
 4. **Schedule Daily SQLite Backups**:
-   Add a daily cron job (runs at 2:30 AM IST, keeps 14 days of hot SQLite backups in `/var/lib/pharma/backups`):
    ```bash
    sudo crontab -u www-data -e
    ```
@@ -80,16 +113,3 @@ Mobile-first, server-rendered web portal for a retail medical store in Uttar Pra
    ```cron
    30 2 * * * PHARMA_DATA_DIR=/var/lib/pharma /opt/pharma/.venv/bin/python /opt/pharma/scripts/backup_db.py --keep-days 14
    ```
-
----
-
-## Environment Variables
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `PHARMA_DATA_DIR` | `./data` | Persistent directory for SQLite DB, photos, and backups |
-| `PHARMA_SECRET_KEY` | Auto-generated in `PHARMA_DATA_DIR/.secret_key` | Cookie & CSRF signing key |
-| `PHARMA_ADMIN_USER` | `admin` | Admin login username |
-| `PHARMA_ADMIN_PASSWORD` | `changeme123` (seeded on first run) | Initial admin password |
-| `PHARMA_HTTPS_ONLY` | `false` | Set `true` in production behind HTTPS |
-| `PHARMA_SITE_URL` | Derived from request URL | Canonical URL encoded in counter QR code |
