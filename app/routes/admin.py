@@ -75,7 +75,7 @@ def _verified_admin_username(request: Request) -> Optional[str]:
     if not session_data:
         return None
     username, pw_ver = session_data
-    user = get_admin_user(settings.db_path, username)
+    user = get_admin_user(settings.db_target, username)
     if (
         not user
         or user.get("role") != "admin"
@@ -154,7 +154,7 @@ def _render_store_page(
         request,
         "admin/store.html",
         {
-            "store": get_store_info(settings.db_path),
+            "store": get_store_info(settings.db_target),
             "csrf_token": get_csrf_for_request(request, settings),
             "msg": msg,
             "error": error,
@@ -177,9 +177,9 @@ def _render_upload_page(
         request,
         "admin/upload.html",
         {
-            "store": get_store_info(settings.db_path),
-            "saved_mapping": get_column_mapping(settings.db_path),
-            "last_upload": get_last_upload(settings.db_path),
+            "store": get_store_info(settings.db_target),
+            "saved_mapping": get_column_mapping(settings.db_target),
+            "last_upload": get_last_upload(settings.db_target),
             "csrf_token": get_csrf_for_request(request, settings),
             "error": error,
             **_lang_ctx(request, lang_param),
@@ -204,7 +204,7 @@ def _render_preview_page(
         request,
         "admin/preview.html",
         {
-            "store": get_store_info(settings.db_path),
+            "store": get_store_info(settings.db_target),
             "token": token,
             "filename": preview_data["filename"],
             "summary": payload["summary"],
@@ -247,7 +247,7 @@ def login_submit(
             status_code=429,
         )
 
-    user = get_admin_user(settings.db_path, username.strip())
+    user = get_admin_user(settings.db_target, username.strip())
     if not user or user.get("role") != "admin" or not verify_password(password, user["password_hash"]):
         login_limiter.record(client_ip)
         return _render_login_page(request, error="Invalid username or password.", status_code=401)
@@ -288,13 +288,13 @@ def admin_dashboard(
     if status not in ("all", "in", "out"):
         status = "all"
 
-    store = get_store_info(settings.db_path)
-    admin_user = get_admin_user(settings.db_path, admin_username)
-    last_upload = get_last_upload(settings.db_path)
+    store = get_store_info(settings.db_target)
+    admin_user = get_admin_user(settings.db_target, admin_username)
+    last_upload = get_last_upload(settings.db_target)
     stock_age_days = get_stock_age_days(last_upload)
-    counts = get_stock_counts(settings.db_path)
+    counts = get_stock_counts(settings.db_target)
     medicines, total, page, total_pages = search_medicines(
-        settings.db_path,
+        settings.db_target,
         query=q,
         status_filter=status,
         page=page,
@@ -350,7 +350,7 @@ def toggle_medicine(
     _require_admin(request)
     _check_csrf(request, csrf_token)
     settings = request.app.state.settings
-    toggle_medicine_stock(settings.db_path, medicine_id)
+    toggle_medicine_stock(settings.db_target, medicine_id)
     params = urlencode({"q": q, "status": status, "page": page, "msg": "toggled"})
     return RedirectResponse(f"/admin?{params}", status_code=303)
 
@@ -368,7 +368,7 @@ def edit_medicine_price(
     _require_admin(request)
     _check_csrf(request, csrf_token)
     settings = request.app.state.settings
-    update_medicine_price(settings.db_path, medicine_id, format_selling_price(selling_price))
+    update_medicine_price(settings.db_target, medicine_id, format_selling_price(selling_price))
     params = urlencode({"q": q, "status": status, "page": page, "msg": "price_updated"})
     return RedirectResponse(f"/admin?{params}", status_code=303)
 
@@ -452,18 +452,20 @@ async def edit_store_submit(
         )
 
         photo_filename: Optional[str] = None
+        photo_bytes: Optional[bytes] = None
         if remove_photo == "1":
             photo_filename = ""
+            photo_bytes = b""
         elif pharmacist_photo and pharmacist_photo.filename:
             raw = await read_upload_limited(pharmacist_photo, settings.max_photo_bytes)
-            photo_filename = process_pharmacist_photo(
+            photo_filename, photo_bytes = process_pharmacist_photo(
                 raw, settings.media_dir, max_bytes=settings.max_photo_bytes
             )
     except (StoreValidationError, ValueError) as exc:
         return _render_store_page(request, error=str(exc), status_code=400)
 
     update_store_info(
-        settings.db_path,
+        settings.db_target,
         pharmacy_name=pharmacy_name,
         pharmacy_name_hi=pharmacy_name_hi,
         form20_number=form20_number,
@@ -482,6 +484,7 @@ async def edit_store_submit(
         store_timing_hi=store_timing_hi,
         map_url=clean_map_url,
         pharmacist_photo=photo_filename,
+        pharmacist_photo_data=photo_bytes,
     )
     return RedirectResponse("/admin/store?msg=saved", status_code=303)
 
@@ -506,7 +509,7 @@ def change_password_submit(
             status_code=429,
         )
 
-    user = get_admin_user(settings.db_path, admin_username)
+    user = get_admin_user(settings.db_target, admin_username)
     if not user or not verify_password(current_password, user["password_hash"]):
         password_limiter.record(client_ip)
         return _render_store_page(request, error="Current password is incorrect.", status_code=400)
@@ -518,7 +521,7 @@ def change_password_submit(
         return _render_store_page(request, error="New password and confirmation do not match.", status_code=400)
 
     new_hash = hash_password(new_password)
-    update_admin_password(settings.db_path, admin_username, new_hash)
+    update_admin_password(settings.db_target, admin_username, new_hash)
     token = create_session_token(settings.secret_key, admin_username, password_version(new_hash))
     resp = RedirectResponse("/admin/store?msg=password_saved", status_code=303)
     resp.set_cookie(
@@ -559,7 +562,7 @@ async def upload_file_submit(
     except (ValueError, StockImportError) as exc:
         return _render_upload_page(request, error=str(exc), status_code=400)
 
-    saved_mapping = get_column_mapping(settings.db_path)
+    saved_mapping = get_column_mapping(settings.db_target)
     if saved_mapping and remap != "1":
         brand_col = saved_mapping["brand_col"]
         generic_col = saved_mapping["generic_col"]
@@ -576,7 +579,7 @@ async def upload_file_submit(
         if all_present:
             try:
                 preview = build_sanitized_preview(
-                    settings.db_path,
+                    settings.db_target,
                     filename,
                     records,
                     brand_col=brand_col,
@@ -609,7 +612,7 @@ async def upload_file_submit(
         request,
         "admin/map_columns.html",
         {
-            "store": get_store_info(settings.db_path),
+            "store": get_store_info(settings.db_target),
             "temp_token": temp_token,
             "filename": filename,
             "headers": safe_headers,
@@ -661,7 +664,7 @@ def map_columns_submit(
             price_col = ""
 
         preview = build_sanitized_preview(
-            settings.db_path,
+            settings.db_target,
             filename,
             records,
             brand_col=brand_col,
@@ -671,7 +674,7 @@ def map_columns_submit(
             price_col=price_col,
         )
         save_column_mapping(
-            settings.db_path,
+            settings.db_target,
             brand_col=brand_col,
             generic_col=generic_col,
             manufacturer_col=manufacturer_col,
@@ -699,7 +702,7 @@ def map_columns_submit(
                 "row_count": len(records),
                 "csrf_token": get_csrf_for_request(request, settings),
                 "error": str(exc),
-                "store": get_store_info(settings.db_path),
+                "store": get_store_info(settings.db_target),
                 **_lang_ctx(request),
             },
             status_code=400,
@@ -715,7 +718,7 @@ def preview_upload_page(
 ):
     _require_admin(request)
     settings = request.app.state.settings
-    preview_data = get_preview(settings.db_path, token)
+    preview_data = get_preview(settings.db_target, token)
     if not preview_data:
         return RedirectResponse("/admin/upload", status_code=303)
     return _render_preview_page(request, token=token, preview_data=preview_data, error=error, lang_param=lang)
@@ -732,7 +735,7 @@ def publish_upload_submit(
     _check_csrf(request, csrf_token)
     settings = request.app.state.settings
 
-    preview_data = get_preview(settings.db_path, token)
+    preview_data = get_preview(settings.db_target, token)
     if not preview_data:
         return RedirectResponse("/admin/upload", status_code=303)
 
@@ -746,7 +749,7 @@ def publish_upload_submit(
         )
 
     try:
-        publish_preview(settings.db_path, token)
+        publish_preview(settings.db_target, token)
     except StockImportError as exc:
         return _render_upload_page(request, error=str(exc), status_code=400)
     return RedirectResponse("/admin?msg=published", status_code=303)
@@ -756,7 +759,7 @@ def publish_upload_submit(
 def cancel_upload_submit(request: Request, token: str, csrf_token: str = Form(...)):
     _require_admin(request)
     _check_csrf(request, csrf_token)
-    delete_preview(request.app.state.settings.db_path, token)
+    delete_preview(request.app.state.settings.db_target, token)
     return RedirectResponse("/admin/upload", status_code=303)
 
 
@@ -764,7 +767,7 @@ def cancel_upload_submit(request: Request, token: str, csrf_token: str = Form(..
 def qr_page(request: Request, lang: Optional[str] = Query(default=None)):
     _require_admin(request)
     settings = request.app.state.settings
-    store = get_store_info(settings.db_path)
+    store = get_store_info(settings.db_target)
     site_url = _site_url_for_request(request)
     resp = templates.TemplateResponse(
         request,

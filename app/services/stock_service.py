@@ -520,9 +520,9 @@ def search_medicines(
         escaped = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         like = f"%{escaped}%"
         where_clauses.append(
-            "(brand_name LIKE ? ESCAPE '\\' COLLATE NOCASE "
-            "OR generic_name LIKE ? ESCAPE '\\' COLLATE NOCASE "
-            "OR manufacturer LIKE ? ESCAPE '\\' COLLATE NOCASE)"
+            "(LOWER(brand_name) LIKE LOWER(?) ESCAPE '\\' "
+            "OR LOWER(generic_name) LIKE LOWER(?) ESCAPE '\\' "
+            "OR LOWER(manufacturer) LIKE LOWER(?) ESCAPE '\\')"
         )
         params.extend([like, like, like])
 
@@ -548,7 +548,7 @@ def search_medicines(
             SELECT id, brand_name, generic_name, manufacturer, is_in_stock, selling_price, updated_at
             FROM medicines
             {where_sql}
-            ORDER BY is_in_stock DESC, brand_name COLLATE NOCASE ASC
+            ORDER BY is_in_stock DESC, LOWER(brand_name) ASC
             LIMIT ? OFFSET ?
             """,
             [*params, per_page, offset],

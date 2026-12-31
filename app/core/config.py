@@ -44,11 +44,16 @@ class Settings:
     admin_initial_password: str
     https_only: bool
     site_url: str
+    database_url: str = ""
     log_level: str = "INFO"
     items_per_page: int = 25
     stock_reminder_days: int = 6
     max_upload_bytes: int = 10 * 1024 * 1024  # 10 MB
     max_photo_bytes: int = 5 * 1024 * 1024    # 5 MB raw upload
+
+    @property
+    def db_target(self) -> Path | str:
+        return self.database_url if self.database_url else self.db_path
 
 
 def get_settings() -> Settings:
@@ -69,5 +74,6 @@ def get_settings() -> Settings:
         admin_initial_password=os.environ.get("PHARMA_ADMIN_PASSWORD", "").strip(),
         https_only=os.environ.get("PHARMA_HTTPS_ONLY", "false").lower() in ("1", "true", "yes"),
         site_url=os.environ.get("PHARMA_SITE_URL", "").strip().rstrip("/"),
+        database_url=os.environ.get("DATABASE_URL", "").strip(),
         log_level=os.environ.get("PHARMA_LOG_LEVEL", "INFO").strip().upper() or "INFO",
     )

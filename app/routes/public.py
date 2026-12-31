@@ -4,12 +4,12 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 
 from app.core.security import SlidingWindowRateLimiter
 from app.services.i18n_service import get_translations
 from app.services.stock_service import get_last_upload, get_upload_history, search_medicines
-from app.services.store_service import get_store_info
+from app.services.store_service import get_pharmacist_photo_bytes, get_store_info
 from app.web import apply_lang_cookie, get_client_ip, resolve_lang, templates
 
 router = APIRouter()
@@ -34,10 +34,10 @@ def public_home(
 
     active_lang = resolve_lang(request, lang)
 
-    store = get_store_info(settings.db_path)
-    last_upload = get_last_upload(settings.db_path)
+    store = get_store_info(settings.db_target)
+    last_upload = get_last_upload(settings.db_target)
     medicines, total, page, total_pages = search_medicines(
-        settings.db_path,
+        settings.db_target,
         query=q,
         status_filter=status,
         page=page,
@@ -71,8 +71,8 @@ def public_history(request: Request, lang: Optional[str] = Query(default=None)):
 
     settings = request.app.state.settings
     active_lang = resolve_lang(request, lang)
-    store = get_store_info(settings.db_path)
-    uploads = get_upload_history(settings.db_path, limit=12)
+    store = get_store_info(settings.db_target)
+    uploads = get_upload_history(settings.db_target, limit=12)
 
     resp = templates.TemplateResponse(
         request,
@@ -89,18 +89,25 @@ def public_history(request: Request, lang: Optional[str] = Query(default=None)):
 
 @router.get("/media/{filename}")
 def serve_media(request: Request, filename: str):
-    """Safely serve uploaded pharmacist media files."""
+    """Serve uploaded pharmacist media from local disk or database BLOB/BYTEA."""
     settings = request.app.state.settings
     safe_name = Path(filename).name
     if safe_name != filename or not safe_name:
         raise HTTPException(status_code=404, detail="Not found")
     file_path = (settings.media_dir / safe_name).resolve()
-    if not str(file_path).startswith(str(settings.media_dir.resolve())) or not file_path.is_file():
-        raise HTTPException(status_code=404, detail="Not found")
-    return FileResponse(
-        file_path,
-        headers={"Cache-Control": "public, max-age=3600"},
-    )
+    if str(file_path).startswith(str(settings.media_dir.resolve())) and file_path.is_file():
+        return FileResponse(
+            file_path,
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+    db_bytes = get_pharmacist_photo_bytes(settings.db_target, safe_name)
+    if db_bytes:
+        return Response(
+            content=db_bytes,
+            media_type="image/jpeg",
+            headers={"Cache-Control": "public, max-age=3600"},
+        )
+    raise HTTPException(status_code=404, detail="Not found")
 
 
 @router.get("/health")
