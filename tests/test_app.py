@@ -70,6 +70,7 @@ def test_public_page_shows_store_details_and_requires_no_login(app_env):
     assert "Food Safety &amp; Drug Administration, Uttar Pradesh" in res.text
     assert "Quick links" in res.text
     assert "Griffin Techmate" in res.text
+    assert "mailto:griffintechmate@gmail.com" in res.text
     assert "/static/img/griffin-logo.png" in res.text
 
     # Switch to Hindi and verify cookie + Hindi UI text

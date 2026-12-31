@@ -1240,12 +1240,18 @@ textarea:focus {
   margin: 0;
 }
 
-.footer-credit {
+.footer-credit-link {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   color: #cbd5e1;
   font-weight: 600;
+  text-decoration: none;
+}
+
+.footer-credit-link:hover {
+  color: #ffffff;
+  text-decoration: underline;
 }
 
 .footer-logo {
