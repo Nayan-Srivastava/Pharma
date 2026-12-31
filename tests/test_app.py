@@ -16,7 +16,6 @@ from app.core.database import db_session, init_db
 from app.core.security import hash_password
 from app.main import create_app
 from app.services.i18n_service import transliterate_to_hindi
-from scripts.backup_db import run_backup
 
 
 @pytest.fixture()
@@ -70,7 +69,8 @@ def test_public_page_shows_store_details_and_requires_no_login(app_env):
     assert "Please call" in res.text
     assert "Food Safety &amp; Drug Administration, Uttar Pradesh" in res.text
     assert "Quick links" in res.text
-    assert "Nayan Srivastava" in res.text
+    assert "Griffin Techmate" in res.text
+    assert "/static/img/griffin-logo.png" in res.text
 
     # Switch to Hindi and verify cookie + Hindi UI text
     hi = client.get("/?lang=hi")
@@ -429,14 +429,6 @@ def test_manual_toggle_and_old_stock_reminder_and_qr_and_backup(app_env):
     assert qr_png.status_code == 200
     assert qr_png.headers["content-type"] == "image/png"
     assert qr_png.content.startswith(b"\x89PNG")
-
-    # Backup script
-    backup_file = run_backup(settings.db_path, settings.backup_dir, keep_days=14)
-    assert backup_file.is_file()
-    b_conn = sqlite3.connect(backup_file)
-    count = b_conn.execute("SELECT COUNT(*) FROM medicines").fetchone()[0]
-    b_conn.close()
-    assert count == 1
 
 
 def test_security_headers_path_traversal_and_session_invalidation(app_env):

@@ -1241,8 +1241,19 @@ textarea:focus {
 }
 
 .footer-credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: #cbd5e1;
   font-weight: 600;
+}
+
+.footer-logo {
+  height: 26px;
+  width: 26px;
+  object-fit: contain;
+  border-radius: 4px;
+  flex-shrink: 0;
 }
 
 @media (min-width: 768px) {

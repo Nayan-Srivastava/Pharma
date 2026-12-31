@@ -21,8 +21,8 @@ def process_pharmacist_photo(
     raw_bytes: bytes,
     media_dir: Path,
     max_bytes: int = 5 * 1024 * 1024,
-) -> str:
-    """Validate, auto-orient, resize to <=360px, and save as compact JPEG."""
+) -> tuple[str, bytes]:
+    """Validate, auto-orient, resize to <=360px, save as compact JPEG, and return (filename, bytes)."""
     if not raw_bytes:
         raise StoreValidationError("Uploaded image is empty.")
     if len(raw_bytes) > max_bytes:
@@ -40,11 +40,14 @@ def process_pharmacist_photo(
 
             img.thumbnail((360, 360), Image.Resampling.LANCZOS)
 
+            buf = io.BytesIO()
+            img.save(buf, format="JPEG", quality=82, optimize=True)
+            jpeg_bytes = buf.getvalue()
+
             media_dir.mkdir(parents=True, exist_ok=True)
             filename = "pharmacist.jpg"
-            dest = media_dir / filename
-            img.save(dest, format="JPEG", quality=82, optimize=True)
-            return filename
+            (media_dir / filename).write_bytes(jpeg_bytes)
+            return filename, jpeg_bytes
     except Image.DecompressionBombError as exc:
         raise StoreValidationError("Image resolution is too large. Please upload a standard photo.") from exc
     except StoreValidationError:
@@ -92,14 +95,33 @@ def validate_store_fields(
     return clean_map_url
 
 
-def get_store_info(db_path: Path) -> dict[str, Any]:
+def get_store_info(db_path: Any) -> dict[str, Any]:
     with db_session(db_path) as conn:
-        row = conn.execute("SELECT * FROM store_info WHERE id = 1").fetchone()
+        row = conn.execute(
+            """
+            SELECT id, pharmacy_name, pharmacy_name_hi, form20_number, form21_number,
+                   licence_holder, licence_holder_hi, licence_holder_address, licence_holder_address_hi,
+                   premises_address, premises_address_hi, pharmacist_name, pharmacist_name_hi,
+                   pharmacist_reg_no, pharmacist_photo, phone, store_timing, store_timing_hi,
+                   map_url, updated_at
+            FROM store_info WHERE id = 1
+            """
+        ).fetchone()
         return dict(row) if row else {}
 
 
+def get_pharmacist_photo_bytes(db_path: Any, filename: str) -> Optional[bytes]:
+    with db_session(db_path) as conn:
+        row = conn.execute(
+            "SELECT pharmacist_photo, pharmacist_photo_data FROM store_info WHERE id = 1"
+        ).fetchone()
+        if not row or row["pharmacist_photo"] != filename or not row["pharmacist_photo_data"]:
+            return None
+        return bytes(row["pharmacist_photo_data"])
+
+
 def update_store_info(
-    db_path: Path,
+    db_path: Any,
     *,
     pharmacy_name: str,
     pharmacy_name_hi: str = "",
@@ -119,6 +141,7 @@ def update_store_info(
     store_timing_hi: str = "",
     map_url: str = "",
     pharmacist_photo: Optional[str] = None,
+    pharmacist_photo_data: Optional[bytes] = None,
 ) -> None:
     """Persist store details, auto-filling any blank Hindi fields via transliteration."""
     resolved_pharmacy_hi = pharmacy_name_hi.strip() or transliterate_to_hindi(pharmacy_name)
@@ -138,7 +161,7 @@ def update_store_info(
                     licence_holder_address = ?, licence_holder_address_hi = ?,
                     premises_address = ?, premises_address_hi = ?,
                     pharmacist_name = ?, pharmacist_name_hi = ?,
-                    pharmacist_reg_no = ?, pharmacist_photo = ?, phone = ?,
+                    pharmacist_reg_no = ?, pharmacist_photo = ?, pharmacist_photo_data = ?, phone = ?,
                     store_timing = ?, store_timing_hi = ?, map_url = ?, updated_at = ?
                 WHERE id = 1
                 """,
@@ -157,6 +180,7 @@ def update_store_info(
                     resolved_pharmacist_hi,
                     pharmacist_reg_no.strip(),
                     pharmacist_photo,
+                    pharmacist_photo_data,
                     phone.strip(),
                     store_timing.strip()[:200],
                     resolved_timing_hi[:200],
