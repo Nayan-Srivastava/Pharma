@@ -19,12 +19,37 @@ public_search_limiter = SlidingWindowRateLimiter(max_attempts=120, window_second
 @router.get("/", response_class=HTMLResponse)
 def public_home(
     request: Request,
+    lang: Optional[str] = Query(default=None),
+):
+    """Render the public pharmacy discovery landing page."""
+    if not public_search_limiter.allow(get_client_ip(request)):
+        raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment and try again.")
+
+    settings = request.app.state.settings
+    active_lang = resolve_lang(request, lang)
+    store = get_store_info(settings.db_target)
+
+    resp = templates.TemplateResponse(
+        request,
+        "public/index.html",
+        {
+            "store": store,
+            "lang": active_lang,
+            "t": get_translations(active_lang),
+        },
+    )
+    return apply_lang_cookie(resp, settings, lang)
+
+
+@router.get("/medicines", response_class=HTMLResponse)
+def public_medicines(
+    request: Request,
     q: str = Query(default="", max_length=120),
     status: str = Query(default="all"),
     page: int = Query(default=1, ge=1),
     lang: Optional[str] = Query(default=None),
 ):
-    """Render the public pharmacy disclosure and searchable stock page."""
+    """Render the searchable medicine stock page."""
     if not public_search_limiter.allow(get_client_ip(request)):
         raise HTTPException(status_code=429, detail="Too many requests. Please wait a moment and try again.")
 
@@ -45,7 +70,7 @@ def public_home(
 
     resp = templates.TemplateResponse(
         request,
-        "public/index.html",
+        "public/medicines.html",
         {
             "store": store,
             "last_upload": last_upload,
