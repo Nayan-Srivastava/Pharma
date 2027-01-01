@@ -61,7 +61,12 @@ def _login_admin(client: TestClient) -> None:
 
 def test_public_page_shows_store_details_and_requires_no_login(app_env):
     client, _ = app_env
-    res = client.get("/")
+    landing = client.get("/")
+    assert landing.status_code == 200
+    assert "Featured pharmacy" in landing.text
+    assert "Admin Login" in landing.text
+
+    res = client.get("/medicines")
     assert res.status_code == 200
     assert "Form 20" in res.text
     assert "Form 21" in res.text
@@ -74,14 +79,14 @@ def test_public_page_shows_store_details_and_requires_no_login(app_env):
     assert "/static/img/griffin-logo.png" in res.text
 
     # Switch to Hindi and verify cookie + Hindi UI text
-    hi = client.get("/?lang=hi")
+    hi = client.get("/medicines?lang=hi")
     assert hi.status_code == 200
     assert "फॉर्म 20 लाइसेंस" in hi.text
     assert "पंजीकृत फार्मासिस्ट" in hi.text
     assert hi.cookies.get("pharma_lang") == "hi"
 
     # Switch back to English
-    en = client.get("/?lang=en")
+    en = client.get("/medicines?lang=en")
     assert en.status_code == 200
     assert "Form 20 Licence" in en.text
     assert en.cookies.get("pharma_lang") == "en"
@@ -151,7 +156,7 @@ def test_edit_store_details_and_pharmacist_photo(app_env):
     assert res.status_code == 200
     assert "Store and pharmacist details updated" in res.text
 
-    pub = client.get("/")
+    pub = client.get("/medicines")
     assert "Awadh Medical Store" in pub.text
     assert "UP-LKO-20-112233" in pub.text
     assert "UP-LKO-21-445566" in pub.text
@@ -168,7 +173,7 @@ def test_edit_store_details_and_pharmacist_photo(app_env):
     assert "UP-LKO-21-445566" in qr_page.text
 
     # Auto-transliterated Hindi names appear when ?lang=hi is selected
-    hi_pub = client.get("/?lang=hi")
+    hi_pub = client.get("/medicines?lang=hi")
     assert "लखनऊ" in hi_pub.text
     assert "प्रिया" in hi_pub.text
     assert "रमेश" in hi_pub.text
@@ -245,7 +250,7 @@ def test_csv_upload_column_mapping_privacy_preview_and_publish(app_env):
     assert "Weekly stock list published successfully" in pub_res.text
 
     # Public page shows selling price and stock status, but NO quantities or purchase price/supplier
-    public_res = client.get("/")
+    public_res = client.get("/medicines")
     assert "Dolo 650" in public_res.text
     assert "₹34.00" in public_res.text
     assert "Pan 40" in public_res.text
@@ -316,7 +321,7 @@ def test_csv_upload_column_mapping_privacy_preview_and_publish(app_env):
     )
     assert ok.status_code == 200
 
-    search_azithral = client.get("/?q=Azithral&status=out")
+    search_azithral = client.get("/medicines?q=Azithral&status=out")
     assert "Azithral 500" in search_azithral.text
     assert "Out of stock" in search_azithral.text
 
@@ -366,7 +371,7 @@ def test_failed_upload_preserves_previous_list(app_env):
     assert "Unsupported file type" in bad.text
 
     # Previous list is still intact
-    pub = client.get("/")
+    pub = client.get("/medicines")
     assert "Dolo 650" in pub.text
     assert "In stock" in pub.text
 
@@ -406,7 +411,7 @@ def test_manual_toggle_and_old_stock_reminder_and_qr_and_backup(app_env):
     )
     assert toggled.status_code == 200
     assert "Medicine stock status updated" in toggled.text
-    assert "Out of stock" in client.get("/?q=Crocin").text
+    assert "Out of stock" in client.get("/medicines?q=Crocin").text
 
     # Edit medicine price in admin
     csrf_p = _extract_csrf(toggled.text)
@@ -418,7 +423,7 @@ def test_manual_toggle_and_old_stock_reminder_and_qr_and_backup(app_env):
     assert priced.status_code == 200
     assert "Medicine price updated" in priced.text
     assert "₹42.50" in priced.text
-    assert "₹42.50" in client.get("/?q=Crocin").text
+    assert "₹42.50" in client.get("/medicines?q=Crocin").text
 
     # QR code SVG and PNG
     qr_html = client.get("/admin/qr")
@@ -436,7 +441,7 @@ def test_security_headers_path_traversal_and_session_invalidation(app_env):
     client, _ = app_env
 
     # Security headers on public & admin
-    pub = client.get("/")
+    pub = client.get("/medicines")
     assert pub.headers.get("X-Content-Type-Options") == "nosniff"
     assert pub.headers.get("X-Frame-Options") == "SAMEORIGIN"
     assert "default-src 'self'" in pub.headers.get("Content-Security-Policy", "")
@@ -504,10 +509,10 @@ def test_password_hashing_role_check_sqli_and_rate_limit(app_env):
             VALUES ('Dolo 650', 'Paracetamol', 'Micro Labs', 'dolo 650|paracetamol|micro labs', 1, '₹34.00', '2026-12-30T00:00:00+00:00')
             """
         )
-    sqli = client.get("/?q=' OR 1=1 --")
+    sqli = client.get("/medicines?q=' OR 1=1 --")
     assert sqli.status_code == 200
     assert "Dolo 650" not in sqli.text
-    wildcard = client.get("/?q=%")
+    wildcard = client.get("/medicines?q=%")
     assert wildcard.status_code == 200
     assert "Dolo 650" not in wildcard.text
 
