@@ -70,10 +70,6 @@
     });
   });
 
-  document.querySelectorAll(".page-counter select").forEach((select) => {
-    select.addEventListener("change", () => select.form?.submit());
-  });
-
   const progressBar = document.querySelector(".scroll-progress span");
   const backToTop = document.querySelector(".back-to-top");
 
