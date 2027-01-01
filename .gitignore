@@ -8,3 +8,4 @@ backups/
 *.db-wal
 *.db-shm
 .pytest_cache/
+Gemini_Generated_Image_*.png
