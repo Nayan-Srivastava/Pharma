@@ -16,10 +16,25 @@
         <a href="/admin?q={{ q | urlencode }}&status={{ status }}&page={{ page }}&lang=en" class="lang-btn {% if lang == 'en' %}active{% endif %}">English</a>
         <a href="/admin?q={{ q | urlencode }}&status={{ status }}&page={{ page }}&lang=hi" class="lang-btn {% if lang == 'hi' %}active{% endif %}">हिंदी</a>
       </div>
-      <a href="/" class="btn btn-secondary btn-sm">{{ t.admin_public_page }}</a>
+      <a href="/" target="_blank" rel="noopener noreferrer" class="btn header-nav-btn public-page-btn">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M3 11.5 12 4l9 7.5"/>
+          <path d="M5 10.5V20h14V10.5"/>
+          <path d="M9 20v-6h6v6"/>
+        </svg>
+        <span>{{ t.admin_public_page }}</span>
+        <span class="header-btn-arrow" aria-hidden="true">&nearr;</span>
+      </a>
       <form method="post" action="/admin/logout" class="inline-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn btn-secondary btn-sm">{{ t.admin_logout }}</button>
+        <button type="submit" class="btn header-nav-btn logout-btn">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M10 17l5-5-5-5"/>
+            <path d="M15 12H3"/>
+            <path d="M15 3h5a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1h-5"/>
+          </svg>
+          <span>{{ t.admin_logout }}</span>
+        </button>
       </form>
     </div>
   </div>
@@ -85,6 +100,13 @@
       <div class="action-text">
         <span class="action-title">{{ t.admin_qr_title }}</span>
         <span class="action-desc">{{ t.admin_qr_desc }}</span>
+      </div>
+    </a>
+    <a href="/account-admin" class="action-card">
+      <div class="action-icon" aria-hidden="true">👥</div>
+      <div class="action-text">
+        <span class="action-title">Admin Accounts</span>
+        <span class="action-desc">Manage admin accounts and access</span>
       </div>
     </a>
   </section>

@@ -7,7 +7,13 @@
   <link rel="stylesheet" href="/static/css/style.css?v=4">
 </head>
 <body>
+  <div class="ambient-design no-print" aria-hidden="true">
+    <span class="ambient-orb ambient-orb-one"></span>
+    <span class="ambient-orb ambient-orb-two"></span>
+    <span class="ambient-grid"></span>
+  </div>
   <div class="tricolour no-print" aria-hidden="true"><span class="s"></span><span class="w"></span><span class="g"></span></div>
   {% block body %}{% endblock %}
+  <script src="/static/js/ui.js?v=1" defer></script>
 </body>
 </html>

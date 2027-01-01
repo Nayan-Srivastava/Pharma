@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Admin Registration — Medical Store{% endblock %}
+
+{% block body %}
+<main class="container auth-container">
+  <div class="card auth-card">
+    <div class="auth-header">
+      <div class="rx-mark" aria-hidden="true">Rx</div>
+      <div>
+        <p class="eyebrow">{{ t.admin_portal }}</p>
+        <h1>Register Admin Account</h1>
+      </div>
+    </div>
+
+    {% if error %}
+      <div class="alert {% if 'submitted' in error %}alert-success{% else %}alert-danger{% endif %}" role="alert">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/admin/register" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="field">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" required minlength="3" maxlength="32" pattern="[A-Za-z0-9][A-Za-z0-9_.-]{2,31}" autocomplete="username">
+      </div>
+      <div class="field">
+        <label for="password">Password</label>
+        <div class="password-field">
+          <input id="password" name="password" type="password" required minlength="12" autocomplete="new-password">
+          <button type="button" class="password-toggle" aria-label="Show password" aria-controls="password">
+            <span aria-hidden="true">👁</span>
+          </button>
+        </div>
+        <small class="muted">Use at least 12 characters.</small>
+      </div>
+      <div class="field">
+        <label for="confirm_password">Confirm password</label>
+        <div class="password-field">
+          <input id="confirm_password" name="confirm_password" type="password" required minlength="12" autocomplete="new-password">
+          <button type="button" class="password-toggle" aria-label="Show password" aria-controls="confirm_password">
+            <span aria-hidden="true">👁</span>
+          </button>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Create Admin Account</button>
+    </form>
+
+    <p class="auth-back">Already registered? <a href="/admin/login">Sign in</a></p>
+  </div>
+</main>
+{% endblock %}
