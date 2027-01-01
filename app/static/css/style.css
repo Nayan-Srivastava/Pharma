@@ -2422,38 +2422,6 @@ textarea:focus {
   border-radius: 999px;
 }
 
-.page-counter {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 6px 5px 12px;
-  background:
-    linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(236, 254, 255, 0.88));
-  border: 1px solid rgba(94, 234, 212, 0.58);
-  border-radius: 999px;
-  box-shadow: 0 8px 22px rgba(15, 118, 110, 0.10);
-}
-
-.page-counter label {
-  color: #0f766e;
-  font-size: 0.8125rem;
-  font-weight: 800;
-}
-
-.page-counter select {
-  width: auto;
-  min-height: 36px;
-  padding: 5px 28px 5px 10px;
-  color: #0f172a;
-  background: #ffffff;
-  border: 1px solid rgba(94, 234, 212, 0.68);
-  border-radius: 999px;
-  font-family: inherit;
-  font-size: 0.8125rem;
-  font-weight: 700;
-  cursor: pointer;
-}
-
 @media (max-width: 520px) {
   .pagination {
     flex-wrap: wrap;
@@ -2465,10 +2433,6 @@ textarea:focus {
     width: 100%;
   }
 
-  .page-counter {
-    width: 100%;
-    justify-content: center;
-  }
 }
 
 /* Alerts */
