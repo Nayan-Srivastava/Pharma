@@ -33,7 +33,6 @@ def public_home(
         status = "all"
 
     active_lang = resolve_lang(request, lang)
-
     store = get_store_info(settings.db_target)
     last_upload = get_last_upload(settings.db_target)
     medicines, total, page, total_pages = search_medicines(
@@ -41,7 +40,7 @@ def public_home(
         query=q,
         status_filter=status,
         page=page,
-        per_page=settings.items_per_page,
+        per_page=10,
     )
 
     resp = templates.TemplateResponse(

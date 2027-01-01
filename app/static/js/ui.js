@@ -69,4 +69,24 @@
       });
     });
   });
+
+  document.querySelectorAll(".page-counter select").forEach((select) => {
+    select.addEventListener("change", () => select.form?.submit());
+  });
+
+  const progressBar = document.querySelector(".scroll-progress span");
+  const backToTop = document.querySelector(".back-to-top");
+
+  const updateScrollUi = () => {
+    const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+    const progress = scrollable > 0 ? (window.scrollY / scrollable) * 100 : 0;
+    progressBar?.style.setProperty("width", `${Math.min(progress, 100)}%`);
+    backToTop?.classList.toggle("is-visible", window.scrollY > 420);
+  };
+
+  updateScrollUi();
+  window.addEventListener("scroll", updateScrollUi, { passive: true });
+  backToTop?.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+  });
 })();

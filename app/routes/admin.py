@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlencode
 
-import httpx
 from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
@@ -384,21 +383,6 @@ async def transliterate_endpoint(
     cleaned = text.strip()
     if not cleaned:
         return JSONResponse({"hindi": ""})
-
-    try:
-        async with httpx.AsyncClient(timeout=1.5) as client:
-            res = await client.get(
-                "https://inputtools.google.com/request",
-                params={"text": cleaned, "itc": "hi-t-i0-und", "num": "1", "cp": "0", "cs": "1", "ie": "utf-8", "oe": "utf-8"},
-            )
-            if res.status_code == 200:
-                data = res.json()
-                if isinstance(data, list) and len(data) >= 2 and data[0] == "SUCCESS":
-                    candidates = data[1]
-                    if candidates and candidates[0] and len(candidates[0]) >= 2 and candidates[0][1]:
-                        return JSONResponse({"hindi": candidates[0][1][0]})
-    except Exception:
-        pass
 
     return JSONResponse({"hindi": transliterate_to_hindi(cleaned)})
 

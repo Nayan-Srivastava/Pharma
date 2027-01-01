@@ -13,5 +13,17 @@
   {% else %}
     <span class="btn btn-disabled" aria-disabled="true">{{ next_label | default('Next') }} &rarr;</span>
   {% endif %}
+
+  <form class="page-counter" method="get" action="{{ base_url }}" aria-label="{{ page_word | default('Page') }} counter">
+    <input type="hidden" name="q" value="{{ q }}">
+    <input type="hidden" name="status" value="{{ status }}">
+    {% if lang is defined %}<input type="hidden" name="lang" value="{{ lang }}">{% endif %}
+    <label for="page-counter-select">{{ page_word | default('Page') }}</label>
+    <select id="page-counter-select" name="page" aria-label="{{ page_word | default('Page') }}">
+      {% for page_number in range(1, total_pages + 1) %}
+        <option value="{{ page_number }}" {% if page_number == page %}selected{% endif %}>{{ page_number }} / {{ total_pages }}</option>
+      {% endfor %}
+    </select>
+  </form>
 </nav>
 {% endif %}
